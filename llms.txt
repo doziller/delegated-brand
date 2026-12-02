@@ -26,3 +26,4 @@
 - [evals/rubric.md](evals/rubric.md): review checklist
 - [evals/README.md](evals/README.md): test cases
 - [Brand Infrastructure Report 2026](https://dzgn.work/brand-infrastructure-report-2026/): the frame and the evidence
+- [The Delegated Brand](https://dzgn.work/delegated-brand/), [Brand as Infrastructure](https://dzgn.work/brand-as-infrastructure/), [Machine-readable brand](https://dzgn.work/machine-readable-brand/): definitions of the terms used here

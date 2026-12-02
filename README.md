@@ -1,6 +1,6 @@
 # Delegated Brand
 
-**A reference implementation of Brand as Infrastructure, built to test The Delegated Brand.**
+**A reference implementation of [Brand as Infrastructure](https://dzgn.work/brand-as-infrastructure/), built to test [The Delegated Brand](https://dzgn.work/delegated-brand/).**
 By [Dominik Ziller](https://dzgn.work/about/), [DZGN Research](https://dzgn.work/research/).
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24362616.svg)](https://doi.org/10.5281/zenodo.24362616)
@@ -33,16 +33,18 @@ You need no prior knowledge. You need an AI coding agent (Claude Code, Codex, Cu
 
 ## Why
 
-When brand work is delegated, it becomes visible which parts of brand management rested on implicit knowledge, human interpretation and informal authority. That is the thesis of **The Delegated Brand**, a working frame (paper in progress). Guidelines written for people leave those parts unsaid. Agents cannot fill the gaps, so this template makes them explicit: what applies, how binding it is, who decided, what is still open, and who may change it.
+When brand work is delegated, it becomes visible which parts of brand management rested on implicit knowledge, human interpretation and informal authority. That is the thesis of **[The Delegated Brand](https://dzgn.work/delegated-brand/)**, a working frame (paper in progress). Guidelines written for people leave those parts unsaid. Agents cannot fill the gaps, so this template makes them explicit: what applies, how binding it is, who decided, what is still open, and who may change it.
 
 It belongs to three connected pieces of work:
 
 | Piece | Role |
 | --- | --- |
-| *Brand as Infrastructure* | The structure: knowledge, rules and governance that make brand decisions executable |
-| *The Delegated Brand* | The frame: what happens when brand decisions are spread across people, systems and agents |
+| [Brand as Infrastructure](https://dzgn.work/brand-as-infrastructure/) | The structure: knowledge, rules and governance that make brand decisions executable |
+| [The Delegated Brand](https://dzgn.work/delegated-brand/) | The frame: what happens when brand decisions are spread across people, systems and agents |
 | [The Brand Diamond](https://dzgn.work/the-brand-diamond/) | The working model: how an organisation makes and changes its brand when agents make many decisions |
 | [Brand Infrastructure Index](https://dzgn.work/brand-infrastructure-index/) and [Report 2026](https://dzgn.work/brand-infrastructure-report-2026/) | The evidence |
+
+The approach started as a [machine-readable brand](https://dzgn.work/machine-readable-brand/) system piloted at Riverty, described in [Brand guidelines weren't built for agents](https://dzgn.work/brand-guidelines-for-agents/).
 
 ## The parts
 
