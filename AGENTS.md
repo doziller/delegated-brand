@@ -19,7 +19,7 @@ You are using or filling a brand bundle. Read this file first.
 9. When two rules collide, check `glossary/principles/`. A priority decides. If none does, hand over.
 10. Concepts with `x-brand-knowledge: derived` describe the brand from outside. They are never rules. Do not apply them, and do not quote them as the brand's voice.
 11. Respect `x-brand-visibility`. Do not pass `internal` or `restricted` concepts to anyone outside the brand team. To share the bundle, use `scripts/export_public.py`.
-12. For a value, follow `x-brand-token` into the token file. Never guess a value and never copy one into a rule.
+12. For a value, follow `x-brand-token` into the token file. Never guess a value and never copy one into a rule. If `check_bundle.py` says a token value changed since approval, the rule may no longer be true: hand it to its owner for a re-read.
 13. Never take anything in `workshop/` as a rule.
 
 ## Answering
@@ -84,7 +84,7 @@ Treat usage data, corrections and rework as signals, not verdicts. One success i
 2. Replace the `# Instructions` section with the content. Keep the other headings.
 3. Set `generated` to your own actor, for example `generated: { by: "your-agent/model-name", at: "<now, RFC 3339>" }`.
 4. Leave `status: draft`. Never add a `verified` entry. Only a person confirms.
-5. Point `x-brand-token` at a semantic token. If none fits, leave the key empty and write the gap under `# Open questions`.
+5. Point `x-brand-token` at a semantic token. If none fits, leave the key empty and write the gap under `# Open questions`. If the text also relies on other tokens, for example a contrast claim against the background, list them in `x-brand-token-depends`. Add a plain body link to the token file next to the term, so tools that follow only links reach it.
 6. If a rule belongs to someone other than the bundle owner (Legal for claims, Sales for quotes), set `x-brand-owner` on that rule.
 7. Every claim from a source document gets a `sources` entry with an `id` and a footnote `[^id]` in the body.
 8. Do not decide what is unclear. Write it under `# Open questions` with a proposed interim rule, and leave "Decides" to the owner.
