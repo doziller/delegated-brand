@@ -8,7 +8,7 @@ You are using or filling a brand bundle. Read this file first.
 2. Read `bundle/core.md`, always, before anything else. Every rule applies that idea.
 3. Pick the one row in "By task" in `bundle/index.md` that matches your task and read its files fully. Do not read everything.
 4. Take every name, number, price and claim from `bundle/facts.md`, or from the authorised source it names. Never state a fact from memory, and never copy a fact that lives in another system into your output without reading it there.
-5. A rule is approved when it has `status: stable` and a `verified` entry by a `human:` actor whose `x-brand-hash` matches the rule's current content. A limit confirmed by a `process:` actor is approved as a limit. Everything else is not approved. `scripts/check_bundle.py` tells you which rules pass.
+5. A rule is approved when it has `status: stable` and a `verified` entry by a `human:` actor whose `x-brand-hash` matches the rule's current content, fields such as `status` and `stale_after` included. A limit confirmed by a `process:` actor is approved as a limit. Everything else is not approved. `scripts/check_bundle.py` tells you which rules pass.
 6. If an approved rule changed after its approval, the approval no longer covers it. Use the last approved version from the Git history, and treat the newer text as a proposal.
 7. Read `x-brand-rule-type` before you apply a rule:
    - `limit`: mandatory. Do not cross it.

@@ -8,8 +8,8 @@ x-brand-knowledge: strategic
 status: stable
 generated: { by: "human:lars-becker", at: "2026-11-08T10:00:00Z" }
 verified:
-  - { by: "human:anna-hessling", at: "2026-11-09T09:00:00Z", x-brand-hash: "sha256:ede416ba61ce02fde7c0fd8fb1d30a5347c16756c7a9f231d05788ce5f78db52" }
-  - { by: "human:claudia-wendt", at: "2026-11-09T11:00:00Z", x-brand-hash: "sha256:ede416ba61ce02fde7c0fd8fb1d30a5347c16756c7a9f231d05788ce5f78db52" }
+  - { by: "human:anna-hessling", at: "2026-11-09T09:00:00Z", x-brand-hash: "sha256:b297c3bdfd16eff61649c6cf56b8651a72fd271ac8201f5d436c739a33cc9720" }
+  - { by: "human:claudia-wendt", at: "2026-11-09T11:00:00Z", x-brand-hash: "sha256:b297c3bdfd16eff61649c6cf56b8651a72fd271ac8201f5d436c739a33cc9720" }
 stale_after: "2027-05-01T00:00:00Z"
 ---
 

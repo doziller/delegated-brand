@@ -67,7 +67,7 @@ Read the core idea, then only the row that matches your task.
 * Limit confirmed by a process: [Banned words](glossary/voice/banned-words.md)
 * Draft with an interim rule: [Headline](glossary/type/headline.md), written by the quote assistant
 * Revision proposed, rule unchanged: [Paper](glossary/color/paper.md), see `workshop/revisions/example-2026-11-12-paper.md`
-* Retired: [Signal Red](glossary/color/signal-red.md), pointing to its replacement
+* Retired: [Signal Red](glossary/color/signal-red.md), pointing to its replacement. The retirement is approved like a rule
 
 **Ownership, knowledge and visibility**
 
