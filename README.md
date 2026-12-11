@@ -175,7 +175,9 @@ A repository can enforce some of the governance, not all of it.
 
 | Mechanism | How | Enforced? |
 | --- | --- | --- |
-| An approved rule changes after approval | `approve.py` stores a fingerprint of the content; `check_bundle.py` fails if the rule no longer matches it | Yes, in CI. But anyone who can edit files can also re-approve. Who may do that is controlled by the next line |
+| An approved rule changes after approval | `approve.py` stores a fingerprint of the content; `check_bundle.py` fails if the rule no longer matches it. The fingerprint covers the text and every field except `verified`, so a moved `stale_after` or a retired rule set back to `stable` also fails | Yes, in CI. But anyone who can edit files can also re-approve. Who may do that is controlled by the next line |
+| A link is repointed to a different rule | The fingerprint keeps link text and leaves out link targets, so moving files and the public export, which removes links to internal rules, do not void approvals | No. Repointing a link does not void the approval. Review link changes in the pull request |
+| A rule is retired | `approve.py --status deprecated` approves the retirement; `check_bundle.py` warns about a retirement nobody approved | Yes, in CI, as a warning |
 | An approved rule is set back to `draft` and changed | `check_bundle.py` warns when a draft carries earlier approvals; the last approved version in Git still applies | Partly. A warning, because drafts may change. CODEOWNERS decides who may do it |
 | A token value changes | Token values belong to the design system, not to the rule's approval | No. A rule points at a token; its approval does not cover the value. Protect `tokens.json` with CODEOWNERS for the design system team |
 | Who may change and approve which files | `.github/CODEOWNERS` plus branch protection on GitHub | Yes, once you set it up on GitHub. The file ships with commented examples; fill in real owners |
