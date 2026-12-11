@@ -24,12 +24,17 @@ Warnings (exit 0, or 1 with --strict):
   - a draft that carries earlier approvals: an approved rule may have been
     set back to draft and changed
   - a public semantic token that no brand term points at
+  - an approved rule whose token values changed since approval: the
+    fingerprint of the resolved values in x-brand-token-seen no longer
+    matches. The value belongs to the design system; the rule needs a re-read
+  - an approved rule that points at tokens but whose approval does not
+    record their values (no x-brand-token-seen)
 
-What this check cannot know: who actually ran approve.py, and whether a
-token value changed. Rules point at tokens; the token values belong to the
-design system and are not part of a rule's approval. Anyone who can
-edit the files can also re-approve them. Restrict that with CODEOWNERS and
-branch protection.
+What this check cannot know: who actually ran approve.py, and whether the
+text of a rule relies on a token it does not list. Token values belong to
+the design system and are not part of a rule's approval; a changed value
+gives a warning, not an error. Anyone who can edit the files can also
+re-approve them. Restrict that with CODEOWNERS and branch protection.
 
 Usage:
     check_bundle.py BUNDLE_ROOT [--strict]
@@ -48,7 +53,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
-    from brandlib import content_hash, split  # noqa: E402
+    from brandlib import content_hash, split, token_fingerprint, token_paths  # noqa: E402
 except ImportError:
     print("check_bundle.py needs PyYAML: pip install pyyaml", file=sys.stderr)
     sys.exit(2)
@@ -144,14 +149,17 @@ def check(root: Path) -> tuple[list[str], list[str]]:
             errors.append(f"{rel}: x-brand-owner {owner!r} must be a human: or team: actor")
 
         ref = fm.get("x-brand-token")
-        if ref:
-            ref = str(ref)
-            if ref not in tokens:
-                errors.append(f"{rel}: x-brand-token {ref!r} does not exist in {token_path.name}")
-            elif ref.split(".")[0] in PRIMITIVE_GROUPS:
-                errors.append(f"{rel}: x-brand-token {ref!r} is a primitive; point at a semantic token")
-            elif status != "deprecated":
-                referenced.add(ref)
+        depends = fm.get("x-brand-token-depends")
+        if depends is not None and not isinstance(depends, (list, str)):
+            errors.append(f"{rel}: x-brand-token-depends must be a list of token paths")
+        for path in token_paths(fm):
+            key = "x-brand-token" if ref and path == str(ref) else "x-brand-token-depends"
+            if path not in tokens:
+                errors.append(f"{rel}: {key} {path!r} does not exist in {token_path.name}")
+            elif path.split(".")[0] in PRIMITIVE_GROUPS:
+                errors.append(f"{rel}: {key} {path!r} is a primitive; point at a semantic token")
+            elif key == "x-brand-token" and status != "deprecated":
+                referenced.add(path)
 
         if status == "draft" and rule_type and events(fm):
             warnings.append(f"{rel}: draft with earlier approvals. If this rule was approved before, "
@@ -185,6 +193,18 @@ def check(root: Path) -> tuple[list[str], list[str]]:
         elif stored != content_hash(md):
             errors.append(f"{rel}: approved {what} changed after approval (content hash differs); "
                           "the last approved version in Git applies until it is approved again")
+            continue
+
+        current = token_fingerprint(fm, tokens)
+        if current and not retired:
+            seen = latest.get("x-brand-token-seen")
+            if not seen:
+                warnings.append(f"{rel}: approval does not record the token values it saw "
+                                "(no x-brand-token-seen); re-approve with scripts/approve.py")
+            elif seen != current:
+                warnings.append(f"{rel}: a token value this rule relies on changed since approval "
+                                f"({', '.join(token_paths(fm))}); re-read the rule and approve again "
+                                "if it still holds")
 
     for path in sorted(tokens):
         public = (tokens[path].get("$extensions") or {}).get("x-brand-visibility", "public") == "public"
