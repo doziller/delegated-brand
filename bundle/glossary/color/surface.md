@@ -32,3 +32,5 @@ Replace this section. Keep the headings below.
 | Question | Interim rule | Decides |
 | --- | --- | --- |
 |  |  |  |
+
+Value: [`color.surface`](../../tokens.json).

@@ -10,6 +10,7 @@ status: stable
 generated: { by: "human:tobias-renner", at: "2026-10-20T09:15:00Z" }
 verified:
   - { by: "human:anna-hessling", at: "2026-10-22T14:30:00Z", x-brand-hash: "sha256:4cc560eb105259244c2599ace4438197c77dcb0418f9b0a119380210f6def832" }
+  - { by: "human:tobias-renner", at: "2026-12-11T17:30:00Z", x-brand-hash: "sha256:eef49c9530234762a901353d0c66697ee4a1cfbc120df8808aba7f7356ab785a", x-brand-token-seen: "sha256:3cfbe3da7bedbb0e8f6dfeff65b0036f6a60cd325ffa7a21128dd9434db2d8fe" }
 ---
 
 # When
@@ -29,3 +30,5 @@ White makes cast iron look cold. Paper keeps the warmth of the workshop without 
 | Question | Interim rule | Decides |
 | --- | --- | --- |
 | Should technical documents for roasteries use the industrial surface instead? A revision proposal is open: `workshop/revisions/example-2026-11-12-paper.md`. | Use Paper. Tables may use the design system's table style. | human:tobias-renner |
+
+Value: [`color.surface`](../../tokens.json).

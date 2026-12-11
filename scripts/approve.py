@@ -8,6 +8,11 @@ every field except verified, including status and stale_after. If anyone
 later changes the rule, check_bundle.py finds that the hash no longer
 matches and fails until someone approves again.
 
+If the rule points at tokens (x-brand-token, x-brand-token-depends), the
+entry also records a fingerprint of their resolved values
+(x-brand-token-seen). The values stay with the design system; when one
+changes, check_bundle.py warns that the rule needs a re-read.
+
 Run it only as the person (or process, for limits) who approves. Who may
 approve which files is enforced on GitHub with CODEOWNERS and branch
 protection, not by this script.
@@ -25,7 +30,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from brandlib import content_hash, split  # noqa: E402
+from brandlib import content_hash, find_bundle_root, load_tokens, split, token_fingerprint  # noqa: E402
 
 ACTOR_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:\S+$")
 
@@ -63,7 +68,13 @@ def main() -> int:
         lines.append(f"status: {args.status}\n")
     args.rule.write_text("".join(lines) + rest, encoding="utf-8")
 
-    entry = f'  - {{ by: "{args.by}", at: "{at}", x-brand-hash: "{content_hash(args.rule)}" }}\n'
+    seen = ""
+    root = find_bundle_root(args.rule)
+    if root is not None:
+        fingerprint = token_fingerprint(split(args.rule)[0] or {}, load_tokens(root))
+        if fingerprint:
+            seen = f', x-brand-token-seen: "{fingerprint}"'
+    entry = f'  - {{ by: "{args.by}", at: "{at}", x-brand-hash: "{content_hash(args.rule)}"{seen} }}\n'
     if any(line.startswith("verified:") for line in lines):
         i = next(i for i, line in enumerate(lines) if line.startswith("verified:")) + 1
         while i < len(lines) and lines[i].startswith("  - "):

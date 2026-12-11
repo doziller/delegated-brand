@@ -34,3 +34,5 @@ A Hessling headline should survive being read again in ten years.
 | Question | Interim rule | Decides |
 | --- | --- | --- |
 | Maximum length. The assistant suggests 8 words. | No limit yet. Agents hand over when a brief asks for one. | human:tobias-renner |
+
+Value: [`font.headline`](../../tokens.json).

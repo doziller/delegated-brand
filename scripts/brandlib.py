@@ -130,3 +130,78 @@ def content_hash(path: Path) -> str:
     normalized_body = "\n".join(line.rstrip() for line in body.strip().splitlines())
     payload = json.dumps(_plain(kept), sort_keys=True, ensure_ascii=False) + "\n---\n" + normalized_body
     return "sha256:" + hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+# Token values a rule relies on. The values belong to the design system and
+# stay out of the content hash. An approval records a fingerprint of the
+# resolved values the approver saw (x-brand-token-seen), so a later change of
+# value flags the rule for a re-read without voiding the approval.
+
+ALIAS_RE = re.compile(r"^\{([^{}]+)\}$")
+
+
+def flatten_tokens(node: dict, prefix: str = "") -> dict[str, dict]:
+    """Return {dotted.path: token} for every object that has $value."""
+    out: dict[str, dict] = {}
+    for key, value in node.items():
+        if key.startswith("$") or not isinstance(value, dict):
+            continue
+        path = f"{prefix}.{key}" if prefix else key
+        if "$value" in value:
+            out[path] = value
+        else:
+            out.update(flatten_tokens(value, path))
+    return out
+
+
+def find_bundle_root(path: Path) -> Path | None:
+    """Return the nearest folder above path whose index.md names a token file."""
+    for folder in path.resolve().parents:
+        index = folder / "index.md"
+        if index.exists():
+            meta, _ = split(index)
+            if meta and meta.get("x-brand-tokens"):
+                return folder
+    return None
+
+
+def load_tokens(root: Path) -> dict[str, dict]:
+    meta, _ = split(root / "index.md")
+    ref = (meta or {}).get("x-brand-tokens")
+    if not ref:
+        return {}
+    return flatten_tokens(json.loads((root / str(ref)).read_text(encoding="utf-8")))
+
+
+def resolve_token(tokens: dict[str, dict], path: str, seen: tuple = ()):
+    """Follow {alias} references to the final $value, or None if it does not resolve."""
+    token = tokens.get(path)
+    if token is None or path in seen:
+        return None
+    value = token.get("$value")
+    match = ALIAS_RE.match(value) if isinstance(value, str) else None
+    if match:
+        return resolve_token(tokens, match.group(1), seen + (path,))
+    return value
+
+
+def token_paths(meta: dict) -> list[str]:
+    """The tokens a rule relies on: x-brand-token plus x-brand-token-depends."""
+    paths = []
+    if meta.get("x-brand-token"):
+        paths.append(str(meta["x-brand-token"]))
+    depends = meta.get("x-brand-token-depends") or []
+    if isinstance(depends, str):
+        depends = [depends]
+    paths += [str(d) for d in depends if d]
+    return sorted(set(paths))
+
+
+def token_fingerprint(meta: dict, tokens: dict[str, dict]) -> str | None:
+    """SHA-256 over the resolved values of the tokens a rule relies on, or None if it uses none."""
+    paths = token_paths(meta)
+    if not paths:
+        return None
+    values = {path: resolve_token(tokens, path) for path in paths}
+    payload = json.dumps(values, sort_keys=True, ensure_ascii=False)
+    return "sha256:" + hashlib.sha256(payload.encode("utf-8")).hexdigest()
