@@ -8,12 +8,52 @@ import re
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from ruamel.yaml import YAML
+import yaml
 
 # OKF v0.3 §4 requires YAML 1.2 with the core schema. PyYAML implements
-# YAML 1.1, where values such as yes, on or 010 parse differently.
-_YAML = YAML(typ="safe", pure=True)
-_YAML.version = (1, 2)
+# YAML 1.1, where values such as yes, on, 010 or 1:20 parse as booleans or
+# numbers. This loader keeps PyYAML but resolves plain scalars by the
+# YAML 1.2 core schema. Timestamps stay, because OKF consumers must accept
+# native timestamps (§5).
+
+
+class Yaml12Loader(yaml.SafeLoader):
+    pass
+
+
+Yaml12Loader.yaml_implicit_resolvers = {
+    first: [(tag, rx) for tag, rx in resolvers
+            if tag not in ("tag:yaml.org,2002:bool", "tag:yaml.org,2002:int",
+                           "tag:yaml.org,2002:float")]
+    for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+Yaml12Loader.add_implicit_resolver(
+    "tag:yaml.org,2002:bool", re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"), list("tTfF"))
+Yaml12Loader.add_implicit_resolver(
+    "tag:yaml.org,2002:int", re.compile(r"^(?:[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+)$"),
+    list("-+0123456789"))
+Yaml12Loader.add_implicit_resolver(
+    "tag:yaml.org,2002:float",
+    re.compile(r"^(?:[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?"
+               r"|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$"),
+    list("-+.0123456789"))
+
+
+def _construct_int(loader, node):
+    value = loader.construct_scalar(node)
+    if value.startswith("0o"):
+        return int(value[2:], 8)
+    if value.startswith("0x"):
+        return int(value[2:], 16)
+    return int(value)
+
+
+def _construct_bool(loader, node):
+    return loader.construct_scalar(node).lower() == "true"
+
+
+Yaml12Loader.add_constructor("tag:yaml.org,2002:int", _construct_int)
+Yaml12Loader.add_constructor("tag:yaml.org,2002:bool", _construct_bool)
 
 LINK_RE = re.compile(r"\[([^\]]*)\]\([^)\s]+\)")
 TIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2}))?$")
@@ -36,7 +76,7 @@ def split(path: Path) -> tuple[dict | None, str]:
     end = text.find("\n---", 4)
     if end == -1:
         return None, text
-    data = _YAML.load(text[4:end])
+    data = yaml.load(text[4:end], Loader=Yaml12Loader)
     body = text[end + 4:]
     return (data if isinstance(data, dict) else None), body
 
