@@ -92,6 +92,47 @@ class CheckBundle(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertTrue(any("draft with earlier approvals" in w for w in warnings))
 
+    def test_moved_review_date_fails(self):
+        edit(self.bundle / "glossary/behaviour/when-no-one-answers.md",
+             'stale_after: "2027-05-01T00:00:00Z"', 'stale_after: "2029-05-01T00:00:00Z"')
+        self.assertTrue(any("when-no-one-answers.md" in e and "content hash differs" in e for e in self.errors()))
+
+    def test_retired_rule_set_back_to_stable_fails(self):
+        rule = self.bundle / "glossary/color/brass.md"
+        subprocess.run([sys.executable, str(REPO / "scripts/approve.py"), str(rule),
+                        "--by", "human:tobias-renner", "--at", "2026-11-20T12:00:00Z", "--status", "deprecated"],
+                       check=True, capture_output=True)
+        self.assertEqual(self.errors(), [])
+        edit(rule, "status: deprecated", "status: stable")
+        self.assertTrue(any("brass.md" in e and "content hash differs" in e for e in self.errors()))
+
+    def test_retired_stub_set_back_to_stable_fails(self):
+        edit(self.bundle / "glossary/color/signal-red.md", "status: deprecated", "status: stable")
+        self.assertTrue(any("signal-red.md" in e and "content hash differs" in e for e in self.errors()))
+
+    def test_unapproved_retirement_warns(self):
+        rule = self.bundle / "glossary/color/signal-red.md"
+        text = rule.read_text(encoding="utf-8")
+        start = text.index("verified:\n")
+        end = text.index("\n", text.index("  - {", start)) + 1
+        rule.write_text(text[:start] + text[end:], encoding="utf-8")
+        errors, warnings = check(self.bundle.resolve())
+        self.assertEqual(errors, [])
+        self.assertTrue(any("signal-red.md" in w and "retirement was never approved" in w for w in warnings))
+
+    def test_quoted_and_native_timestamps_hash_the_same(self):
+        from brandlib import content_hash
+        rule = self.bundle / "glossary/behaviour/when-no-one-answers.md"
+        before = content_hash(rule)
+        edit(rule, 'stale_after: "2027-05-01T00:00:00Z"', "stale_after: 2027-05-01T02:00:00+02:00")
+        self.assertEqual(content_hash(rule), before)
+
+    def test_yaml_12_reads_yes_as_text(self):
+        from brandlib import split
+        rule = self.bundle / "glossary/color/brass.md"
+        edit(rule, "tags: [color]", "tags: [color]\nx-test: yes")
+        self.assertEqual(split(rule)[0]["x-test"], "yes")
+
     def test_bad_vocabulary_fails(self):
         edit(self.bundle / "glossary/imagery/workshop-light.md", "x-brand-rule-type: preference",
              "x-brand-rule-type: maybe")
