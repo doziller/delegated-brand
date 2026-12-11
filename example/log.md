@@ -6,6 +6,7 @@
 
 ## 2026-11-05
 * **Deprecation**: Retired [Signal Red](glossary/color/signal-red.md). Replaced by [Brass](glossary/color/brass.md).
+* **Approval**: human:tobias-renner approved the retirement of [Signal Red](glossary/color/signal-red.md) as owner of colour.
 
 ## 2026-11-01
 * **Creation**: Added the derived signal [Dealer survey](signals/dealer-survey.md). Information, not a rule.
