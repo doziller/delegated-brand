@@ -120,6 +120,7 @@ verified: { by: "human:jonas-berg", at: "2026-10-22T14:30:00Z" }
 | `generated` | Recommended | Who wrote the current text, and when | Makes agent-written rules visible |
 | `verified` | Recommended | Who approved it, when, and a fingerprint of the content (`x-brand-hash`), written by `approve.py` | A rule is authorised only after a person approves it, and only for the content they saw |
 | `x-brand-token` | When the rule has a value | Path to a semantic token | The value stays in one place |
+| `x-brand-token-depends` | When the text relies on other values | Further semantic tokens the rule's text depends on, for example the background in a contrast claim | A change to those values also flags the rule for a re-read |
 | `x-brand-knowledge` | Optional | `strategic`, `implementation`, `derived` | Derived signals must never become rules |
 | `x-brand-visibility` | Optional | `public`, `internal`, `restricted` | A partner needs the type rules, not the escalation rules |
 | `x-brand-owner` | Optional | Who decides on this rule, if not the bundle owner: a `human:` or `team:` actor | Legal can own claims, Sales can own quotes |
@@ -128,6 +129,8 @@ verified: { by: "human:jonas-berg", at: "2026-10-22T14:30:00Z" }
 | `sources` | Optional | Where a rule comes from | Claims can be traced to their source |
 
 On `bundle/index.md`: `x-brand-tokens` (needed), `x-brand-owner` (needed, decides on handovers), `x-brand-visibility-default` (optional), `x-brand-assets` (optional, link to your asset library: logos, images and templates stay there).
+
+Each term also links to the token file in its body, for example `Value: [color.surface](../../tokens.json)`. Tools that follow links but do not read `x-` keys reach the value that way.
 
 In `tokens.json`, a token or group with `"$extensions": {"x-brand-visibility": "internal"}` stays out of the public export.
 
@@ -179,7 +182,7 @@ A repository can enforce some of the governance, not all of it.
 | A link is repointed to a different rule | The fingerprint keeps link text and leaves out link targets, so moving files and the public export, which removes links to internal rules, do not void approvals | No. Repointing a link does not void the approval. Review link changes in the pull request |
 | A rule is retired | `approve.py --status deprecated` approves the retirement; `check_bundle.py` warns about a retirement nobody approved | Yes, in CI, as a warning |
 | An approved rule is set back to `draft` and changed | `check_bundle.py` warns when a draft carries earlier approvals; the last approved version in Git still applies | Partly. A warning, because drafts may change. CODEOWNERS decides who may do it |
-| A token value changes | Token values belong to the design system, not to the rule's approval | No. A rule points at a token; its approval does not cover the value. Protect `tokens.json` with CODEOWNERS for the design system team |
+| A token value changes | Token values belong to the design system, not to the rule's approval. `approve.py` records a fingerprint of the resolved values the approver saw (`x-brand-token-seen`); `check_bundle.py` warns when they move | Partly. A warning, not an error: the design system may change values, the rule gets a re-read. It covers only the tokens a rule lists in `x-brand-token` and `x-brand-token-depends`. Protect `tokens.json` with CODEOWNERS for the design system team |
 | Who may change and approve which files | `.github/CODEOWNERS` plus branch protection on GitHub | Yes, once you set it up on GitHub. The file ships with commented examples; fill in real owners |
 | Token references and field values | `check_bundle.py` | Yes, in CI |
 | Internal rules and tokens reach partners | `export_public.py` leaves out what is marked non-public, and only ever replaces its own earlier exports | Partly. It cannot find internal facts written into public text. Read the export before sharing |
