@@ -9,8 +9,8 @@ x-brand-owner: "human:lars-becker"
 status: stable
 generated: { by: "human:lars-becker", at: "2026-10-21T11:00:00Z" }
 verified:
-  - { by: "human:lars-becker", at: "2026-10-23T10:00:00Z", x-brand-hash: "sha256:e02c74c6d2947b9cfc89b87409696f675a78247cb9487fd74b15240853fcd643" }
-  - { by: "human:tobias-renner", at: "2026-10-23T15:00:00Z", x-brand-hash: "sha256:e02c74c6d2947b9cfc89b87409696f675a78247cb9487fd74b15240853fcd643" }
+  - { by: "human:lars-becker", at: "2026-10-23T10:00:00Z", x-brand-hash: "sha256:1935dc632e47a558f8f14081fcf74a946bdb3bf540763cf202a723111c155a90" }
+  - { by: "human:tobias-renner", at: "2026-10-23T15:00:00Z", x-brand-hash: "sha256:1935dc632e47a558f8f14081fcf74a946bdb3bf540763cf202a723111c155a90" }
 ---
 
 # Rule

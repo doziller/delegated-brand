@@ -8,7 +8,7 @@ x-brand-knowledge: strategic
 status: stable
 generated: { by: "human:anna-hessling", at: "2026-10-20T08:30:00Z" }
 verified:
-  - { by: "human:tobias-renner", at: "2026-10-22T14:30:00Z", x-brand-hash: "sha256:d6b0d76eea86b1ae5ad159ccfd5d3191e1cf2ae083d7a02d1030979d50ed7d96" }
+  - { by: "human:tobias-renner", at: "2026-10-22T14:30:00Z", x-brand-hash: "sha256:e8484f8d53e1f602258d803373a741d7c0df64445588681fa23424f3620b7b76" }
 ---
 
 # The idea

@@ -9,7 +9,7 @@ x-brand-knowledge: implementation
 status: stable
 generated: { by: "human:tobias-renner", at: "2026-10-20T09:00:00Z" }
 verified:
-  - { by: "human:anna-hessling", at: "2026-10-22T14:30:00Z", x-brand-hash: "sha256:cc0fc20f51186cbe485583a6c6b57f7eb2908f1542fcd055fb7cb966a57e4c1d" }
+  - { by: "human:anna-hessling", at: "2026-10-22T14:30:00Z", x-brand-hash: "sha256:a06ce6c14d848f0c50e0c22ce9addf9928a706e638911352168def14a236b57b" }
 stale_after: "2027-10-01T00:00:00Z"
 sources:
   - id: brand-book

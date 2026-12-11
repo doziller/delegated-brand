@@ -8,7 +8,7 @@ x-brand-knowledge: strategic
 status: stable
 generated: { by: "human:claudia-wendt", at: "2026-11-10T09:00:00Z" }
 verified:
-  - { by: "human:claudia-wendt", at: "2026-11-10T09:00:00Z", x-brand-hash: "sha256:234de32fa7e177f07cd61035aa9e5e4bb3851595f3ba5f053dd20a2183ada008" }
+  - { by: "human:claudia-wendt", at: "2026-11-10T09:00:00Z", x-brand-hash: "sha256:ab932ce7bb8b0ba2ab6f707cd32a9d20a347f7fa132ab81735205660605a9dff" }
 stale_after: "2027-01-31T00:00:00Z"
 ---
 

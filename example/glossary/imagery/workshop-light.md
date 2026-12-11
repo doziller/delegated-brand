@@ -8,7 +8,7 @@ x-brand-knowledge: implementation
 status: stable
 generated: { by: "human:tobias-renner", at: "2026-10-20T11:00:00Z" }
 verified:
-  - { by: "human:anna-hessling", at: "2026-10-22T14:30:00Z", x-brand-hash: "sha256:25c71cb96c788f23d7ed5306631f43b66cd90cdc8461b36014907251002b6bd8" }
+  - { by: "human:anna-hessling", at: "2026-10-22T14:30:00Z", x-brand-hash: "sha256:d4c4e275e66e470f16f1e08070a36842803a4e3467d4cdc455cfa6e282db9eef" }
 ---
 
 # Preference

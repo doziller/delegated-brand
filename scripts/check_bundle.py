@@ -4,8 +4,10 @@
 Errors (exit 1):
   - an approved rule whose content no longer matches the hash stored in its
     latest approval (x-brand-hash in verified): the text or fields changed
-    after approval. The last approved version in Git applies until someone
-    approves again with scripts/approve.py.
+    after approval. The fields include status and stale_after, so a moved
+    review date or a retired rule set back to stable also fails. The last
+    approved version in Git applies until someone approves again with
+    scripts/approve.py.
   - an approved rule whose generated date is newer than its latest approval
   - an x-brand-token that does not resolve, or points at a primitive
   - a token alias ({path}) inside the token file that does not resolve
@@ -18,6 +20,7 @@ Warnings (exit 0, or 1 with --strict):
   - an approval without x-brand-hash: it is not bound to the content, so a
     later change cannot be detected
   - a stable rule that was never approved
+  - a retired (deprecated) concept whose retirement was never approved
   - a draft that carries earlier approvals: an approved rule may have been
     set back to draft and changed
   - a public semantic token that no brand term points at
@@ -153,19 +156,26 @@ def check(root: Path) -> tuple[list[str], list[str]]:
         if status == "draft" and rule_type and events(fm):
             warnings.append(f"{rel}: draft with earlier approvals. If this rule was approved before, "
                             "the last approved version in Git still applies; check the history")
-        if status != "stable" or not rule_type:
+        retired = status == "deprecated"
+        hashed = any(e.get("x-brand-hash") for e in events(fm))
+        if not ((status == "stable" and rule_type) or retired or (hashed and status != "draft")):
             continue
+        what = "retired concept" if retired else (rule_type or "concept")
 
         allowed_schemes = {"human"} | ({"process"} if rule_type == "limit" else set())
         approvals = [e for e in events(fm) if str(e["by"]).split(":", 1)[0] in allowed_schemes]
         if not approvals:
-            warnings.append(f"{rel}: stable {rule_type} that was never approved")
+            if retired:
+                warnings.append(f"{rel}: retirement was never approved; "
+                                "approve with scripts/approve.py --status deprecated")
+            else:
+                warnings.append(f"{rel}: stable {what} that was never approved")
             continue
         latest = max(approvals, key=lambda e: parse_time(e["at"]))
         generated = fm.get("generated") or {}
         gen_at = parse_time(generated.get("at")) if isinstance(generated, dict) else None
         if gen_at and parse_time(latest["at"]) < gen_at:
-            errors.append(f"{rel}: approved {rule_type} was regenerated after its latest approval; "
+            errors.append(f"{rel}: approved {what} was regenerated after its latest approval; "
                           "the last approved version in Git applies until it is approved again")
             continue
         stored = latest.get("x-brand-hash")
@@ -173,7 +183,7 @@ def check(root: Path) -> tuple[list[str], list[str]]:
             warnings.append(f"{rel}: approval is not bound to the content (no x-brand-hash); "
                             "re-approve with scripts/approve.py")
         elif stored != content_hash(md):
-            errors.append(f"{rel}: approved {rule_type} changed after approval (content hash differs); "
+            errors.append(f"{rel}: approved {what} changed after approval (content hash differs); "
                           "the last approved version in Git applies until it is approved again")
 
     for path in sorted(tokens):

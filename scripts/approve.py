@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Approve a brand rule and bind the approval to its current content.
 
-Adds a verified entry with the actor, the time and a content hash
-(x-brand-hash), and sets status: stable. If anyone later changes the rule's
-text or fields, check_bundle.py finds that the hash no longer matches and
-fails until someone approves again.
+Sets the status (stable by default, or deprecated to approve a retirement),
+then adds a verified entry with the actor, the time and a content hash
+(x-brand-hash) of the rule as it now stands. The hash covers the text and
+every field except verified, including status and stale_after. If anyone
+later changes the rule, check_bundle.py finds that the hash no longer
+matches and fails until someone approves again.
 
 Run it only as the person (or process, for limits) who approves. Who may
 approve which files is enforced on GitHub with CODEOWNERS and branch
 protection, not by this script.
 
 Usage:
-    approve.py RULE_FILE --by human:<id> [--at 2026-11-19T12:00:00Z]
+    approve.py RULE_FILE --by human:<id> [--at 2026-11-19T12:00:00Z] [--status deprecated]
 """
 
 from __future__ import annotations
@@ -33,6 +35,8 @@ def main() -> int:
     parser.add_argument("rule", type=Path)
     parser.add_argument("--by", required=True, help='actor, e.g. "human:jane-doe"')
     parser.add_argument("--at", help="RFC 3339 time; default: now (UTC)")
+    parser.add_argument("--status", choices=["stable", "deprecated"], default="stable",
+                        help="status the approval confirms; default: stable")
     args = parser.parse_args()
 
     if not ACTOR_RE.match(args.by):
@@ -47,13 +51,19 @@ def main() -> int:
         return 2
 
     at = args.at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    entry = f'  - {{ by: "{args.by}", at: "{at}", x-brand-hash: "{content_hash(args.rule)}" }}\n'
 
+    # Set the status first: it is part of what the person approves.
     text = args.rule.read_text(encoding="utf-8")
     end = text.find("\n---", 4)
     head, rest = text[: end + 1], text[end + 1:]
     lines = head.splitlines(keepends=True)
+    if any(line.startswith("status:") for line in lines):
+        lines = [(f"status: {args.status}\n" if line.startswith("status:") else line) for line in lines]
+    else:
+        lines.append(f"status: {args.status}\n")
+    args.rule.write_text("".join(lines) + rest, encoding="utf-8")
 
+    entry = f'  - {{ by: "{args.by}", at: "{at}", x-brand-hash: "{content_hash(args.rule)}" }}\n'
     if any(line.startswith("verified:") for line in lines):
         i = next(i for i, line in enumerate(lines) if line.startswith("verified:")) + 1
         while i < len(lines) and lines[i].startswith("  - "):
@@ -63,13 +73,8 @@ def main() -> int:
         lines.append("verified:\n")
         lines.append(entry)
 
-    if any(line.startswith("status:") for line in lines):
-        lines = [("status: stable\n" if line.startswith("status:") else line) for line in lines]
-    else:
-        lines.append("status: stable\n")
-
     args.rule.write_text("".join(lines) + rest, encoding="utf-8")
-    print(f"approved {args.rule} by {args.by} at {at}")
+    print(f"approved {args.rule} as {args.status} by {args.by} at {at}")
     return 0
 
 
