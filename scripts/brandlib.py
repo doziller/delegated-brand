@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -139,18 +140,60 @@ def content_hash(path: Path) -> str:
 
 ALIAS_RE = re.compile(r"^\{([^{}]+)\}$")
 
+# Because: a reason. If it stops holding, the rule may be stricter than it
+# needs to be (warning). Requires: a requirement. If it breaks, the check fails.
+CONDITION_KEYS = ("x-brand-token-because", "x-brand-token-requires")
+PRIMITIVE_GROUPS = {"primitive"}
 
-def flatten_tokens(node: dict, prefix: str = "") -> dict[str, dict]:
-    """Return {dotted.path: token} for every object that has $value."""
-    out: dict[str, dict] = {}
+
+class TokenError(ValueError):
+    """Invalid or ambiguous token data."""
+
+
+def _unique_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise TokenError(f"duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
+def read_token_json(path: Path) -> dict:
+    def invalid_constant(value):
+        raise TokenError(f"non-finite JSON number {value}")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_pairs,
+                          parse_constant=invalid_constant)
+    except (OSError, ValueError, RecursionError) as exc:
+        raise TokenError(str(exc)) from exc
+    if not isinstance(data, dict):
+        raise TokenError("token file must be a JSON object")
+    return data
+
+
+def flatten_tokens(node: dict, prefix: str = "", inherited_type=None) -> dict[str, dict]:
+    """Return {dotted.path: token}.
+
+    A group's $type is kept apart as $group-type, because an alias takes the
+    type of its target before the type of its group (DTCG 2025.10, 5.2.2).
+    A group that uses $extends or $ref is kept as an entry that does not resolve.
+    """
+    out = {}
+    group_type = node.get("$type", inherited_type)
+    for key in ("$extends", "$ref"):
+        if key in node:
+            out[prefix or "(root)"] = {"$unsupported": key}
     for key, value in node.items():
-        if key.startswith("$") or not isinstance(value, dict):
+        if (key.startswith("$") and key != "$root") or not isinstance(value, dict):
             continue
+        if not key or "." in key or "{" in key or "}" in key:
+            raise TokenError(f"ambiguous token/group name {key!r}")
         path = f"{prefix}.{key}" if prefix else key
         if "$value" in value:
-            out[path] = value
+            out[path] = {**value, "$group-type": group_type}
         else:
-            out.update(flatten_tokens(value, path))
+            out.update(flatten_tokens(value, path, group_type))
     return out
 
 
@@ -166,11 +209,18 @@ def find_bundle_root(path: Path) -> Path | None:
 
 
 def load_tokens(root: Path) -> dict[str, dict]:
-    meta, _ = split(root / "index.md")
+    """Read the token file that index.md names, or raise TokenError."""
+    meta, _ = split(root / "index.md") if (root / "index.md").exists() else (None, "")
     ref = (meta or {}).get("x-brand-tokens")
     if not ref:
-        return {}
-    return flatten_tokens(json.loads((root / str(ref)).read_text(encoding="utf-8")))
+        raise TokenError("index.md has no x-brand-tokens key")
+    path = (root / str(ref)).resolve()
+    if root.resolve() not in path.parents:
+        raise TokenError(f"x-brand-tokens points outside the bundle: {ref}")
+    try:
+        return flatten_tokens(read_token_json(path))
+    except (TokenError, RecursionError) as exc:
+        raise TokenError(f"{path.name}: {exc}") from exc
 
 
 def resolve_token(tokens: dict[str, dict], path: str, seen: tuple = ()):
@@ -185,19 +235,23 @@ def resolve_token(tokens: dict[str, dict], path: str, seen: tuple = ()):
     return value
 
 
+def conditions(meta: dict, key: str) -> list:
+    raw = meta.get(key, [])
+    return raw if isinstance(raw, list) else [raw]
+
+
 def token_paths(meta: dict) -> list[str]:
-    """The tokens a rule relies on: x-brand-token plus x-brand-token-depends."""
-    paths = []
-    if meta.get("x-brand-token"):
-        paths.append(str(meta["x-brand-token"]))
-    depends = meta.get("x-brand-token-depends") or []
-    if isinstance(depends, str):
-        depends = [depends]
-    paths += [str(d) for d in depends if d]
-    return sorted(set(paths))
+    """The tokens a rule relies on: its token, its depends list and its conditions."""
+    depends = meta.get("x-brand-token-depends")
+    paths = [meta.get("x-brand-token")] + (depends if isinstance(depends, list) else [depends])
+    for key in CONDITION_KEYS:
+        for cond in conditions(meta, key):
+            pair = cond.get("contrast") if isinstance(cond, dict) else None
+            paths += pair if isinstance(pair, list) else []
+    return sorted({p for p in paths if isinstance(p, str) and p})
 
 
-def token_fingerprint(meta: dict, tokens: dict[str, dict]) -> str | None:
+def legacy_token_fingerprint(meta: dict, tokens: dict[str, dict]) -> str | None:
     """SHA-256 over the resolved values of the tokens a rule relies on, or None if it uses none."""
     paths = token_paths(meta)
     if not paths:
@@ -205,3 +259,181 @@ def token_fingerprint(meta: dict, tokens: dict[str, dict]) -> str | None:
     values = {path: resolve_token(tokens, path) for path in paths}
     payload = json.dumps(values, sort_keys=True, ensure_ascii=False)
     return "sha256:" + hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+TOKEN_FINGERPRINT_PREFIX = "v2:sha256:"
+HEX_COLOR = re.compile(r"^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+
+# Types of the fields of composite tokens. Other composite types carry the type
+# of a nested alias in the fingerprint instead of checking it.
+FIELD_TYPES = {
+    "shadow": {"color": "color", "offsetX": "dimension", "offsetY": "dimension",
+               "blur": "dimension", "spread": "dimension"},
+    "border": {"color": "color", "width": "dimension", "style": "strokeStyle"},
+    "gradient": {"color": "color", "position": "number"},
+}
+
+
+def canonical_hex(value: str) -> str:
+    """#ABC, #aabbcc and #aabbccff are one colour."""
+    digits = value[1:].lower()
+    if len(digits) < 6:
+        digits = "".join(c * 2 for c in digits)
+    return "#" + (digits[:6] if digits[6:] == "ff" else digits)
+
+
+class TokenResolver:
+    """Resolve whole and nested aliases; reject ambiguous graphs.
+
+    This is not a full external token-format validator. Only hex values of
+    the color type are normalized, never other strings.
+    """
+    def __init__(self, tokens):
+        self.tokens = tokens
+        self.cache = {}
+
+    def resolve(self, path, active=()):
+        if path in active:
+            raise TokenError("alias cycle: " + " -> ".join((*active, path)))
+        if path in self.cache:
+            return self.cache[path]
+        if path not in self.tokens:
+            raise TokenError(f"missing token {{{path}}}")
+        node = self.tokens[path]
+        if "$unsupported" in node:
+            raise TokenError(f"{path}: {node['$unsupported']} is not supported")
+        if not isinstance(node.get("$extensions", {}), dict):
+            raise TokenError(f"{path}: $extensions must be an object")
+        typ = node.get("$type")
+        if typ is not None and (not isinstance(typ, str) or not typ):
+            raise TokenError(f"{path}: invalid $type")
+        value = node["$value"]
+        active = (*active, path)
+        alias = ALIAS_RE.fullmatch(value) if isinstance(value, str) else None
+        if alias:
+            target = self.resolve(alias.group(1), active)
+            if typ is not None and typ != target["type"]:
+                raise TokenError(f"{path}: alias type {typ!r} conflicts with {target['type']!r}")
+            result = target
+        else:
+            typ = node.get("$group-type") if typ is None else typ
+            if not isinstance(typ, str) or not typ:
+                raise TokenError(f"{path}: no effective $type")
+            result = {"type": typ, "value": self._value(value, active, typ)}
+        self.cache[path] = result
+        return result
+
+    def _value(self, value, active, expected=None):
+        if isinstance(value, str):
+            match = ALIAS_RE.fullmatch(value)
+            if match:
+                target = self.resolve(match.group(1), active)
+                if expected is not None and expected != target["type"]:
+                    raise TokenError(f"{active[-1]}: nested alias type {target['type']!r}, expected {expected!r}")
+                # For unknown composite fields carry the child type as well; do not
+                # claim alias/inlining equivalence without a field type contract.
+                return target["value"] if expected else {"$resolved-alias": target}
+            if expected == "color" and HEX_COLOR.fullmatch(value):
+                return canonical_hex(value)
+            return value
+        if isinstance(value, float) and not math.isfinite(value):
+            raise TokenError(f"{active[-1]}: non-finite numeric value")
+        if value is None:
+            raise TokenError(f"{active[-1]}: null token value")
+        if isinstance(value, list):
+            return [self._value(v, active, expected if expected in FIELD_TYPES else None) for v in value]
+        if isinstance(value, dict):
+            if "$ref" in value:
+                raise TokenError(f"{active[-1]}: $ref is not supported; use a {{token.path}} alias")
+            if "$resolved-alias" in value:
+                raise TokenError(f"{active[-1]}: reserved internal key $resolved-alias")
+            field_types = FIELD_TYPES.get(expected, {})
+            return {k: self._value(v, active, field_types.get(k)) for k, v in value.items()}
+        return value
+
+    def problems(self) -> dict[str, str]:
+        """Return {path: reason} for every token that does not resolve."""
+        out = {}
+        for path in sorted(self.tokens):
+            try:
+                self.resolve(path)
+            except RecursionError:
+                out[path] = "nested too deeply"
+            except TokenError as exc:
+                out[path] = str(exc)
+        return out
+
+
+def token_fingerprint(meta: dict, tokens: dict[str, dict], resolver=None) -> str | None:
+    paths = token_paths(meta)
+    if not paths:
+        return None
+    resolver = resolver or TokenResolver(tokens)
+    values = {path: resolver.resolve(path) for path in paths}
+    payload = json.dumps(values, sort_keys=True, ensure_ascii=False, allow_nan=False)
+    return TOKEN_FINGERPRINT_PREFIX + hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def contrast(resolver: TokenResolver, first: str, second: str) -> float:
+    """WCAG 2 contrast ratio of two opaque hex colours."""
+    lums = []
+    for path in (first, second):
+        token = resolver.resolve(path)
+        value = token["value"]
+        if token["type"] != "color" or not re.fullmatch(r"#[0-9a-f]{6}", str(value)):
+            raise TokenError(f"{path} is not an opaque hex colour")
+        rgb = [int(value[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        rgb = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+        lums.append(0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2])
+    return (max(lums) + 0.05) / (min(lums) + 0.05)
+
+
+def malformed_fields(meta: dict) -> list[str]:
+    """Token fields of a rule that do not have the expected form."""
+    out = []
+    if not isinstance(meta.get("x-brand-token", ""), (str, type(None))):
+        out.append("x-brand-token must be a token path")
+    depends = meta.get("x-brand-token-depends")
+    if not (depends is None or isinstance(depends, str)
+            or isinstance(depends, list) and all(isinstance(d, str) and d for d in depends)):
+        out.append("x-brand-token-depends must be a list of token paths")
+    for key in CONDITION_KEYS:
+        for cond in conditions(meta, key):
+            limits = [k for k in ("below", "at-least") if isinstance(cond, dict) and k in cond]
+            limit = cond[limits[0]] if len(limits) == 1 else None
+            pair = cond.get("contrast") if isinstance(cond, dict) else None
+            if not (limit is not None and set(cond) == {"contrast", limits[0]}
+                    and isinstance(pair, list) and len(pair) == 2
+                    and all(isinstance(p, str) and p for p in pair) and pair[0] != pair[1]
+                    and type(limit) in (int, float) and 1 < limit <= 21):
+                out.append(f"{key} {cond!r} is malformed; write {{ contrast: [token, token], "
+                           "below or at-least: ratio } with two tokens and a ratio above 1 and up to 21")
+    return out
+
+
+def bad_references(meta: dict, tokens: dict[str, dict]) -> list[str]:
+    """Token paths of a rule that do not exist or are not semantic tokens."""
+    out = []
+    for path in token_paths(meta):
+        key = "x-brand-token" if path == meta.get("x-brand-token") else "x-brand-token-depends or condition"
+        if path not in tokens:
+            out.append(f"{key} {path!r} does not exist in the token file")
+        elif path.split(".")[0] in PRIMITIVE_GROUPS:
+            out.append(f"{key} {path!r} is a primitive; point at a semantic token")
+    return out
+
+
+def broken_conditions(meta: dict, resolver: TokenResolver, key: str) -> list[str]:
+    """Well-formed conditions under key that do not hold or cannot be evaluated."""
+    out = []
+    for cond in conditions(meta, key):
+        first, second = cond["contrast"]
+        kind = "below" if "below" in cond else "at-least"
+        try:
+            ratio = contrast(resolver, first, second)
+        except TokenError as exc:
+            out.append(f"cannot be evaluated: {exc}")
+            continue
+        if not (ratio < cond[kind] if kind == "below" else ratio >= cond[kind]):
+            out.append(f"does not hold: contrast of {first} and {second} is {ratio:.2f}, stated {kind} {cond[kind]:g}")
+    return out

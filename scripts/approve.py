@@ -11,7 +11,9 @@ matches and fails until someone approves again.
 If the rule points at tokens (x-brand-token, x-brand-token-depends), the
 entry also records a fingerprint of their resolved values
 (x-brand-token-seen). The values stay with the design system; when one
-changes, check_bundle.py warns that the rule needs a re-read.
+changes, check_bundle.py warns that the rule needs a re-read. A rule whose
+tokens do not resolve or whose conditions do not hold is not approved. A
+retirement (--status deprecated) needs neither.
 
 Run it only as the person (or process, for limits) who approves. Who may
 approve which files is enforced on GitHub with CODEOWNERS and branch
@@ -30,7 +32,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from brandlib import content_hash, find_bundle_root, load_tokens, split, token_fingerprint  # noqa: E402
+from brandlib import (CONDITION_KEYS, TokenError, TokenResolver, bad_references, broken_conditions,  # noqa: E402
+                      content_hash, find_bundle_root, load_tokens, malformed_fields,
+                      split, token_fingerprint, token_paths)
 
 ACTOR_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:\S+$")
 
@@ -57,6 +61,29 @@ def main() -> int:
 
     at = args.at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+    # Before any write: refuse broken tokens and conditions that do not hold.
+    # A retirement needs neither.
+    seen = ""
+    root = find_bundle_root(args.rule)
+    try:
+        if args.status == "stable":
+            failed = malformed_fields(meta)
+            if not failed and token_paths(meta):
+                if root is None:
+                    raise TokenError("the rule cites tokens, but no index.md above it has x-brand-tokens")
+                tokens = load_tokens(root)
+                failed = bad_references(meta, tokens)
+            if not failed and token_paths(meta):
+                resolver = TokenResolver(tokens)
+                seen = f', x-brand-token-seen: "{token_fingerprint(meta, tokens, resolver)}"'
+                failed = [f"{key} {text}" for key in CONDITION_KEYS
+                          for text in broken_conditions(meta, resolver, key)]
+            if failed:
+                raise TokenError("; ".join(failed))
+    except (TokenError, RecursionError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
     # Set the status first: it is part of what the person approves.
     text = args.rule.read_text(encoding="utf-8")
     end = text.find("\n---", 4)
@@ -68,12 +95,6 @@ def main() -> int:
         lines.append(f"status: {args.status}\n")
     args.rule.write_text("".join(lines) + rest, encoding="utf-8")
 
-    seen = ""
-    root = find_bundle_root(args.rule)
-    if root is not None:
-        fingerprint = token_fingerprint(split(args.rule)[0] or {}, load_tokens(root))
-        if fingerprint:
-            seen = f', x-brand-token-seen: "{fingerprint}"'
     entry = f'  - {{ by: "{args.by}", at: "{at}", x-brand-hash: "{content_hash(args.rule)}"{seen} }}\n'
     if any(line.startswith("verified:") for line in lines):
         i = next(i for i, line in enumerate(lines) if line.startswith("verified:")) + 1

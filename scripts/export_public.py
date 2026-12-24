@@ -14,6 +14,8 @@ What it does:
   - refuses to write into a folder that contains the bundle, or into a
     non-empty folder it did not create itself (it replaces only its own
     earlier exports)
+  - checks the public copy first and writes nothing if it would fail
+    check_bundle.py, for example because a rule needs a left-out token
   - removes links to left-out concepts: a list line whose only links point
     to left-out concepts is removed; elsewhere the link text stays and the
     link goes, so table rows and sentences keep their public content
@@ -28,11 +30,13 @@ import json
 import re
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
-    from brandlib import split  # noqa: E402
+    from brandlib import read_token_json, split  # noqa: E402
+    from check_bundle import check  # noqa: E402
 except ImportError:
     print("export_public.py needs PyYAML: pip install pyyaml", file=sys.stderr)
     sys.exit(2)
@@ -51,8 +55,11 @@ def filter_tokens(node: dict) -> tuple[dict, int]:
     removed = 0
     out = {}
     for key, value in node.items():
-        if isinstance(value, dict) and not key.startswith("$"):
-            vis = (value.get("$extensions") or {}).get("x-brand-visibility", "public")
+        if isinstance(value, dict) and (key == "$root" or not key.startswith("$")):
+            extensions = value.get("$extensions", {})
+            if not isinstance(extensions, dict):
+                raise ValueError(f"{key}: $extensions must be an object; its visibility cannot be read")
+            vis = extensions.get("x-brand-visibility", "public")
             if vis != "public":
                 removed += 1 if "$value" in value else max(1, sum(1 for _ in _iter_tokens(value)))
                 continue
@@ -69,7 +76,7 @@ def filter_tokens(node: dict) -> tuple[dict, int]:
 
 def _iter_tokens(node: dict):
     for key, value in node.items():
-        if isinstance(value, dict) and not key.startswith("$"):
+        if isinstance(value, dict) and (key == "$root" or not key.startswith("$")):
             if "$value" in value:
                 yield value
             else:
@@ -104,8 +111,21 @@ def export(root: Path, out: Path) -> tuple[list[Path], int]:
         if fm and fm.get("type") and fm.get("x-brand-visibility", default) != "public":
             hidden.add(md.resolve())
 
-    if out.exists():
-        shutil.rmtree(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+        stage = Path(tmp).resolve() / "bundle"
+        removed_tokens = _write(root, stage, hidden, (meta or {}).get("x-brand-tokens"))
+        errors, _ = check(stage)
+        if errors:
+            raise ValueError("the public copy would not pass check_bundle.py, nothing was written:\n  "
+                             + "\n  ".join(errors))
+        if out.exists():
+            shutil.rmtree(out)
+        shutil.move(stage, out)
+    return sorted(hidden), removed_tokens
+
+
+def _write(root: Path, out: Path, hidden: set[Path], token_ref) -> int:
     shutil.copytree(root, out, ignore=shutil.ignore_patterns(".*", "log.md"))
     (out / MARKER).write_text("Written by export_public.py. This folder is replaced on the next export.\n",
                               encoding="utf-8")
@@ -132,13 +152,12 @@ def export(root: Path, out: Path) -> tuple[list[Path], int]:
         md.write_text("".join(kept), encoding="utf-8")
 
     removed_tokens = 0
-    token_ref = (meta or {}).get("x-brand-tokens")
     if token_ref and (out / str(token_ref)).exists():
         token_file = out / str(token_ref)
-        data, removed_tokens = filter_tokens(json.loads(token_file.read_text(encoding="utf-8")))
+        data, removed_tokens = filter_tokens(read_token_json(token_file))
         token_file.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    return sorted(hidden), removed_tokens
+    return removed_tokens
 
 
 def main() -> int:
@@ -150,7 +169,11 @@ def main() -> int:
     if problem:
         print(f"error: {problem}", file=sys.stderr)
         return 2
-    hidden, removed_tokens = export(root, out)
+    try:
+        hidden, removed_tokens = export(root, out)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     for path in hidden:
         print(f"left out  {path.relative_to(root)}")
     print(f"left out  log.md files, {removed_tokens} non-public token(s)")
