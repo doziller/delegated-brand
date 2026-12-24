@@ -10,7 +10,11 @@ Errors (exit 1):
     scripts/approve.py.
   - an approved rule whose generated date is newer than its latest approval
   - an x-brand-token that does not resolve, or points at a primitive
-  - a token alias ({path}) inside the token file that does not resolve
+  - a token file that is not unambiguous JSON, or a token that does not
+    resolve: missing target, alias cycle, conflicting $type, null or
+    non-finite value, also inside composite values
+  - a condition that is malformed, and an x-brand-token-requires condition
+    that does not hold
   - an x-brand-rule-type, x-brand-knowledge or x-brand-visibility value
     outside its vocabulary
   - derived knowledge (x-brand-knowledge: derived) that carries a rule type
@@ -27,6 +31,10 @@ Warnings (exit 0, or 1 with --strict):
   - an approved rule whose token values changed since approval: the
     fingerprint of the resolved values in x-brand-token-seen no longer
     matches. The value belongs to the design system; the rule needs a re-read
+  - an x-brand-token-because condition that no longer holds: the rule may be
+    stricter than it needs to be
+  - an approval with an earlier fingerprint, which does not cover types and
+    nested aliases
   - an approved rule that points at tokens but whose approval does not
     record their values (no x-brand-token-seen)
 
@@ -45,7 +53,6 @@ The rule types follow the Brand Infrastructure Report 2026, Table 9.
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 from datetime import datetime, timezone
@@ -53,34 +60,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
-    from brandlib import content_hash, split, token_fingerprint, token_paths  # noqa: E402
+    from brandlib import (PRIMITIVE_GROUPS, TOKEN_FINGERPRINT_PREFIX, TokenError, TokenResolver,  # noqa: E402
+                          bad_references, broken_conditions, content_hash, legacy_token_fingerprint,
+                          load_tokens, malformed_fields, split, token_fingerprint, token_paths)
 except ImportError:
     print("check_bundle.py needs PyYAML: pip install pyyaml", file=sys.stderr)
     sys.exit(2)
 
-PRIMITIVE_GROUPS = {"primitive"}
 VOCAB = {
     "x-brand-rule-type": {"limit", "default", "principle", "preference"},
     "x-brand-knowledge": {"strategic", "implementation", "derived"},
     "x-brand-visibility": {"public", "internal", "restricted"},
 }
-ALIAS_RE = re.compile(r"^\{([^{}]+)\}$")
 OWNER_RE = re.compile(r"^(human|team):\S+$")
 RESERVED = {"index.md", "log.md"}
-
-
-def flatten(node: dict, prefix: str = "") -> dict[str, dict]:
-    """Return {dotted.path: token} for every object that has $value."""
-    out: dict[str, dict] = {}
-    for key, value in node.items():
-        if key.startswith("$") or not isinstance(value, dict):
-            continue
-        path = f"{prefix}.{key}" if prefix else key
-        if "$value" in value:
-            out[path] = value
-        else:
-            out.update(flatten(value, path))
-    return out
 
 
 def parse_time(value) -> datetime | None:
@@ -106,19 +99,16 @@ def check(root: Path) -> tuple[list[str], list[str]]:
     warnings: list[str] = []
 
     meta, _ = split(root / "index.md") if (root / "index.md").exists() else (None, "")
-    token_ref = (meta or {}).get("x-brand-tokens")
-    if not token_ref:
-        return [f"index.md has no x-brand-tokens key"], []
-    token_path = (root / str(token_ref)).resolve()
-    if root not in token_path.parents:
-        return [f"x-brand-tokens points outside the bundle: {token_ref}"], []
-    tokens = flatten(json.loads(token_path.read_text(encoding="utf-8")))
-
-    for path, token in tokens.items():
-        value = token.get("$value")
-        match = ALIAS_RE.match(value) if isinstance(value, str) else None
-        if match and match.group(1) not in tokens:
-            errors.append(f"{token_path.name}: {path} points at missing token {{{match.group(1)}}}")
+    token_name = Path(str((meta or {}).get("x-brand-tokens"))).name
+    try:
+        tokens = load_tokens(root)
+    except TokenError as exc:
+        # Go on without tokens, so a broken token file cannot hide a changed rule.
+        tokens = None
+        errors.append(str(exc))
+    resolver = TokenResolver(tokens or {})
+    broken = resolver.problems()
+    errors += [f"{token_name}: {path} does not resolve: {reason}" for path, reason in broken.items()]
 
     bundle_owner = (meta or {}).get("x-brand-owner")
     if bundle_owner is not None and not OWNER_RE.match(str(bundle_owner)):
@@ -148,18 +138,12 @@ def check(root: Path) -> tuple[list[str], list[str]]:
         if owner is not None and not OWNER_RE.match(str(owner)):
             errors.append(f"{rel}: x-brand-owner {owner!r} must be a human: or team: actor")
 
-        ref = fm.get("x-brand-token")
-        depends = fm.get("x-brand-token-depends")
-        if depends is not None and not isinstance(depends, (list, str)):
-            errors.append(f"{rel}: x-brand-token-depends must be a list of token paths")
-        for path in token_paths(fm):
-            key = "x-brand-token" if ref and path == str(ref) else "x-brand-token-depends"
-            if path not in tokens:
-                errors.append(f"{rel}: {key} {path!r} does not exist in {token_path.name}")
-            elif path.split(".")[0] in PRIMITIVE_GROUPS:
-                errors.append(f"{rel}: {key} {path!r} is a primitive; point at a semantic token")
-            elif key == "x-brand-token" and status != "deprecated":
-                referenced.add(path)
+        malformed = malformed_fields(fm)
+        errors += [f"{rel}: {text}" for text in malformed]
+        if tokens is not None:
+            errors += [f"{rel}: {text}" for text in bad_references(fm, tokens)]
+        if isinstance(fm.get("x-brand-token"), str) and status != "deprecated":
+            referenced.add(fm["x-brand-token"])
 
         if status == "draft" and rule_type and events(fm):
             warnings.append(f"{rel}: draft with earlier approvals. If this rule was approved before, "
@@ -179,7 +163,7 @@ def check(root: Path) -> tuple[list[str], list[str]]:
             else:
                 warnings.append(f"{rel}: stable {what} that was never approved")
             continue
-        latest = max(approvals, key=lambda e: parse_time(e["at"]))
+        latest = max(reversed(approvals), key=lambda e: parse_time(e["at"]))
         generated = fm.get("generated") or {}
         gen_at = parse_time(generated.get("at")) if isinstance(generated, dict) else None
         if gen_at and parse_time(latest["at"]) < gen_at:
@@ -195,21 +179,34 @@ def check(root: Path) -> tuple[list[str], list[str]]:
                           "the last approved version in Git applies until it is approved again")
             continue
 
-        current = token_fingerprint(fm, tokens)
-        if current and not retired:
+        relies_on = token_paths(fm)
+        if relies_on and not retired and not malformed and not any(
+                p in broken or p not in resolver.tokens for p in relies_on):
+            errors += [f"{rel}: requirement {text}" for text in
+                       broken_conditions(fm, resolver, "x-brand-token-requires")]
+            warnings += [f"{rel}: stated reason {text}" for text in
+                         broken_conditions(fm, resolver, "x-brand-token-because")]
+            current = token_fingerprint(fm, tokens, resolver)
             seen = latest.get("x-brand-token-seen")
             if not seen:
                 warnings.append(f"{rel}: approval does not record the token values it saw "
                                 "(no x-brand-token-seen); re-approve with scripts/approve.py")
+            elif str(seen).startswith("sha256:"):
+                # No v2 baseline exists: verify legacy behavior AND request real review.
+                warnings.append(f"{rel}: legacy token fingerprint; re-approve after reviewing for v2")
+                if seen != legacy_token_fingerprint(fm, tokens):
+                    warnings.append(f"{rel}: a token value this rule relies on changed since approval (legacy)")
+            elif not str(seen).startswith(TOKEN_FINGERPRINT_PREFIX):
+                errors.append(f"{rel}: unsupported token fingerprint version")
             elif seen != current:
                 warnings.append(f"{rel}: a token value this rule relies on changed since approval "
                                 f"({', '.join(token_paths(fm))}); re-read the rule and approve again "
                                 "if it still holds")
 
-    for path in sorted(tokens):
+    for path in sorted(set(tokens or {}) - set(broken)):
         public = (tokens[path].get("$extensions") or {}).get("x-brand-visibility", "public") == "public"
         if public and path.split(".")[0] not in PRIMITIVE_GROUPS and path not in referenced:
-            warnings.append(f"{token_path.name}: semantic token {path} has no brand term")
+            warnings.append(f"{token_name}: semantic token {path} has no brand term")
     return errors, warnings
 
 
