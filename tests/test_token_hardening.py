@@ -65,6 +65,9 @@ class GovernanceTests(unittest.TestCase):
         self.root=Path(self.tmp.name)/'current'
         shutil.copytree(REPO/'example',self.root)
         self.rule=self.root/'glossary/color/brass.md'
+        # A frozen copy of Brass from before its 2026-12-27 narrowing: legacy token
+        # fingerprint, no conditions. These tests change it; the example stays as it is.
+        shutil.copy(REPO/'tests/fixtures/brass_legacy.md',self.rule)
 
     def test_earlier_fingerprint_is_accepted_with_a_note(self):
         errors,warnings=check(self.root)
@@ -221,6 +224,17 @@ class GovernanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'would not pass'): export(self.root.resolve(),out)
         self.assertEqual(before,(out/'tokens.json').read_text())
         self.assertEqual(sorted(x.name for x in out.parent.iterdir()),['current','public'])
+
+
+class PublicExportTests(unittest.TestCase):
+    def test_discount_threshold_stays_out_of_the_public_export(self):
+        # Visibility is per concept: an internal fact repeated in a public rule
+        # would reach partners. Who decides holds the threshold; nothing public may.
+        with tempfile.TemporaryDirectory() as td:
+            out=Path(td).resolve()/'public'
+            export((REPO/'example').resolve(),out)
+            leaked=[str(f.relative_to(out)) for f in out.rglob('*') if f.is_file() and '8 %' in f.read_text(encoding='utf-8')]
+            self.assertEqual(leaked,[])
 
 
 if __name__=='__main__':
