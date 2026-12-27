@@ -112,6 +112,33 @@ class GovernanceTests(unittest.TestCase):
     def test_condition_that_does_not_hold_cannot_be_approved(self):
         self.assertEqual(self.add(self.REQUIRES.replace('color.text','color.brand-accent')).returncode,2)
 
+    def run_check(self,*extra):
+        return subprocess.run([sys.executable,str(REPO/'scripts/check_bundle.py'),str(self.root),*extra],
+            capture_output=True,text=True)
+
+    def test_broken_reason_warns_fails_strict_and_blocks_reapproval(self):
+        # A reason that stops holding leaves the rule usable, flagged for a re-read.
+        # Approving it again needs the corrected reason first.
+        self.assertEqual(self.add(self.BECAUSE).returncode,0)
+        self.token('primitive.color.brass-500','#7a5c2e')
+        normal,strict=self.run_check(),self.run_check('--strict')
+        self.assertEqual(normal.returncode,0)
+        self.assertIn('WARNING glossary/color/brass.md: stated reason does not hold',strict.stdout)
+        self.assertEqual(strict.returncode,1)
+        before=self.rule.read_bytes()
+        self.assertEqual(self.approve().returncode,2)
+        self.assertEqual(before,self.rule.read_bytes())
+
+    def test_broken_requirement_fails_both_checks_and_blocks_reapproval(self):
+        self.assertEqual(self.add(self.REQUIRES).returncode,0)
+        self.token('primitive.color.cast-iron-900','#eeeeee')
+        for result in (self.run_check(),self.run_check('--strict')):
+            self.assertIn('ERROR   glossary/color/brass.md: requirement does not hold',result.stdout)
+            self.assertEqual(result.returncode,1)
+        before=self.rule.read_bytes()
+        self.assertEqual(self.approve().returncode,2)
+        self.assertEqual(before,self.rule.read_bytes())
+
     def test_malformed_conditions_fail(self):
         original=self.rule.read_text()
         for limit in ('-1','0','1','22','.nan','.inf','true','"4.5"','4.5, extra: 1','4.5, below: 7'):
