@@ -13,6 +13,9 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.24362616
     description: All versions
+  - type: doi
+    value: 10.5281/zenodo.25689828
+    description: Version 0.2.0
 repository-code: "https://github.com/doziller/delegated-brand"
 url: "https://dzgn.work/research/"
 authors:
