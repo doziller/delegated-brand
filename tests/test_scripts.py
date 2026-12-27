@@ -33,6 +33,9 @@ class CheckBundle(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.bundle = copy_example(self.tmp)
+        # A frozen copy of Brass from before its 2026-12-27 narrowing: legacy token
+        # fingerprint, no conditions. These tests change it; the example stays as it is.
+        shutil.copy(REPO / "tests/fixtures/brass_legacy.md", self.bundle / "glossary/color/brass.md")
 
     def tearDown(self):
         shutil.rmtree(self.tmp)
@@ -43,6 +46,12 @@ class CheckBundle(unittest.TestCase):
     def test_example_and_template_pass(self):
         self.assertEqual(self.errors(), [])
         self.assertEqual(check((REPO / "bundle").resolve())[0], [])
+
+    def test_shipped_example_and_template_pass_strict(self):
+        # What a release ships: no errors and no warnings in either bundle.
+        for root in (REPO / "example", REPO / "bundle"):
+            with self.subTest(bundle=root.name):
+                self.assertEqual(check(root.resolve()), ([], []))
 
     def test_changed_approved_rule_fails(self):
         edit(self.bundle / "glossary/color/brass.md", "Never as a background.", "Fine as a background.")
@@ -55,7 +64,7 @@ class CheckBundle(unittest.TestCase):
     def test_regenerated_after_approval_fails(self):
         edit(self.bundle / "glossary/color/paper.md",
              'generated: { by: "human:tobias-renner", at: "2026-10-20T09:15:00Z" }',
-             'generated: { by: "hessling-quote-assistant/v2", at: "2026-12-12T08:15:00Z" }')
+             'generated: { by: "hessling-quote-assistant/v2", at: "2027-01-12T08:15:00Z" }')
         self.assertTrue(any("regenerated after its latest approval" in e for e in self.errors()))
 
     def test_reapproval_restores_pass(self):
@@ -175,7 +184,7 @@ class CheckBundle(unittest.TestCase):
     def test_approval_without_token_record_warns(self):
         rule = self.bundle / "glossary/color/paper.md"
         text = rule.read_text(encoding="utf-8")
-        start = text.index(", x-brand-token-seen:")
+        start = text.rindex(", x-brand-token-seen:")  # the latest approval
         end = text.index(" }", start)
         rule.write_text(text[:start] + text[end:], encoding="utf-8")
         self.assertTrue(any("paper.md" in w and "does not record the token values" in w for w in self.warnings()))
