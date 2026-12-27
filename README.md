@@ -266,7 +266,7 @@ Detailed guidance will follow in *A Guide to Building Brand Infrastructure*, ann
 
 ## Cite
 
-Ziller, D. (2026). *Delegated Brand: a reference implementation of Brand as Infrastructure* (Version 0.1.3). DZGN Research. https://doi.org/10.5281/zenodo.24362616
+Ziller, D. (2026). *Delegated Brand: a reference implementation of Brand as Infrastructure* (Version 0.2.0). DZGN Research. https://doi.org/10.5281/zenodo.24362616
 
 The DOI above always points to the latest version. Each release also has its own DOI on Zenodo. Machine-readable: `CITATION.cff`. For the frame and the evidence, cite the [Brand Infrastructure Report 2026](https://dzgn.work/brand-infrastructure-report-2026/).
 
