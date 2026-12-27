@@ -32,7 +32,9 @@ Warnings (exit 0, or 1 with --strict):
     fingerprint of the resolved values in x-brand-token-seen no longer
     matches. The value belongs to the design system; the rule needs a re-read
   - an x-brand-token-because condition that no longer holds: the rule may be
-    stricter than it needs to be
+    stricter than it needs to be. It stays in use and gets a re-read;
+    --strict fails on it, and approve.py refuses to approve the rule again
+    until the reason is corrected
   - an approval with an earlier fingerprint, which does not cover types and
     nested aliases
   - an approved rule that points at tokens but whose approval does not
