@@ -12,8 +12,13 @@ If the rule points at tokens (x-brand-token, x-brand-token-depends), the
 entry also records a fingerprint of their resolved values
 (x-brand-token-seen). The values stay with the design system; when one
 changes, check_bundle.py warns that the rule needs a re-read. A rule whose
-tokens do not resolve or whose conditions do not hold is not approved. A
-retirement (--status deprecated) needs neither.
+tokens do not resolve or whose conditions do not hold is not approved. That
+includes a stated reason (x-brand-token-because): check_bundle.py only warns
+when one stops holding, so the rule stays in use, but approving it again
+needs the reason corrected first, because the reason is part of what the
+person approves. A broken requirement (x-brand-token-requires) is refused
+the same way and also fails the check. A retirement (--status deprecated)
+needs neither.
 
 Run it only as the person (or process, for limits) who approves. Who may
 approve which files is enforced on GitHub with CODEOWNERS and branch
