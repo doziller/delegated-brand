@@ -28,7 +28,14 @@ jobs:
           python-version: "3.12"
       - run: pip install pyyaml
       - name: Fetch the OKF validator
-        run: git clone --depth 1 https://github.com/open-knowledge-format/open-knowledge-format /tmp/okf
+        # Pinned so an upstream change cannot turn this build red unannounced.
+        # Bump the commit deliberately, in its own pull request.
+        env:
+          OKF_COMMIT: dfef2d1572aba0f9a1b7d305f6cf02836b62cce1
+        run: |
+          git init -q /tmp/okf
+          git -C /tmp/okf fetch -q --depth 1 https://github.com/open-knowledge-format/open-knowledge-format "$OKF_COMMIT"
+          git -C /tmp/okf checkout -q FETCH_HEAD
       - name: OKF conformance
         run: python /tmp/okf/skills/okf-generate/scripts/validate.py ${{ matrix.bundle }}
       - name: Brand rules, approvals and token references
