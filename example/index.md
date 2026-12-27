@@ -36,7 +36,7 @@ Read the core idea, then only the row that matches your task.
 
 # Glossary
 
-* [Colour](glossary/color/) - Brass, Paper, and the retired Signal Red
+* [Colour](glossary/color/) - Brass, Cast Iron, Paper, a draft industrial surface, and the retired Signal Red
 * [Type](glossary/type/) - Headline
 * [Voice](glossary/voice/) - Plain and exact, trade voice, banned words
 * [Claims](glossary/claims/) - Food-contact and durability claims. Owned by Legal
@@ -65,9 +65,11 @@ Read the core idea, then only the row that matches your task.
 
 * Human-reviewed: most rules, each approval bound to the rule's content with `x-brand-hash`
 * Limit confirmed by a process: [Banned words](glossary/voice/banned-words.md)
-* Draft with an interim rule: [Headline](glossary/type/headline.md), written by the quote assistant
+* Draft with an interim rule: [Headline](glossary/type/headline.md) and [Industrial surface](glossary/color/industrial-surface.md), written by the quote assistant
 * Revision proposed, rule unchanged: [Paper](glossary/color/paper.md), see `workshop/revisions/example-2026-11-12-paper.md`
-* Token values the approver saw: [Brass](glossary/color/brass.md) and [Paper](glossary/color/paper.md) record them with `x-brand-token-seen`. If the design system changes a value, the check asks for a re-read
+* Token values the approver saw: [Brass](glossary/color/brass.md), [Cast Iron](glossary/color/cast-iron.md) and [Paper](glossary/color/paper.md) record them with `x-brand-token-seen`. If the design system changes a value, the check asks for a re-read
+* Measurable reasons and requirements: [Brass](glossary/color/brass.md) states its contrast reason with `x-brand-token-because` and requires a readable label with `x-brand-token-requires`; [Cast Iron](glossary/color/cast-iron.md) requires 4.5:1 on Paper
+* A narrowed rule: [Brass](glossary/color/brass.md) allowed brass text from 18 px, which fails contrast on Paper at every size. See `workshop/revisions/example-2026-12-27-brass.md`
 * Retired: [Signal Red](glossary/color/signal-red.md), pointing to its replacement. The retirement is approved like a rule
 
 **Ownership, knowledge and visibility**
@@ -76,4 +78,4 @@ Read the core idea, then only the row that matches your task.
 * Facts that live elsewhere: prices come from the ERP, certificates from Legal's register
 * Strategic, implementation and derived knowledge: [Core idea](core.md), [Brass](glossary/color/brass.md), [Dealer survey](signals/dealer-survey.md)
 * Internal only: [Who decides](glossary/principles/who-decides.md)
-* Gaps: the semantic tokens `color.surface-industrial` and `color.text` have no brand term yet. `scripts/check_bundle.py` reports both.
+* Visibility is per concept, not per fact: the discount threshold lives only in [Who decides](glossary/principles/who-decides.md), because a public rule that repeated it would carry it into the export.

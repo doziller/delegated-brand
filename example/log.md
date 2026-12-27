@@ -1,5 +1,12 @@
 # Bundle Update Log
 
+## 2026-12-27
+* **Narrowing**: [Brass](glossary/color/brass.md) no longer allows brass text from 18 px; brass on Paper fails contrast at every size. The rule states its contrast reason and requires a Cast Iron label. Proposal and decision: `workshop/revisions/example-2026-12-27-brass.md`. human:tobias-renner approved.
+* **Creation**: Added [Cast Iron](glossary/color/cast-iron.md) for `color.text`. human:tobias-renner approved.
+* **Creation**: The quote assistant drafted [Industrial surface](glossary/color/industrial-surface.md) for `color.surface-industrial`, linked to the open Paper proposal. Waiting for the owner.
+* **Review**: human:tobias-renner reviewed [Paper](glossary/color/paper.md) unchanged and approved it again, so its approval records the current token fingerprint.
+* **Update**: [When no one answers](glossary/behaviour/when-no-one-answers.md) no longer names the discount threshold. It lives only in the internal [Who decides](glossary/principles/who-decides.md). human:lars-becker rewrote the row; human:anna-hessling and human:claudia-wendt approved.
+
 ## 2026-12-11
 * **Update**: [Brass](glossary/color/brass.md) and [Paper](glossary/color/paper.md) link to their tokens in the body. Brass names `color.surface` as a token its contrast claim depends on. human:tobias-renner approved both again; the approvals now record the token values he saw.
 
