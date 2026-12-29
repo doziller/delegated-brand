@@ -14,7 +14,7 @@ You need no prior knowledge. You need an AI coding agent (Claude Code, Codex, Cu
 1. **Get a copy.** On GitHub, click "Use this template", or download the repository as a ZIP and unzip it.
 2. **Look at the example.** Open `example/index.md`, then `example/core.md`. Kurbelwerk Hessling is a fictional German family manufacturer of coffee grinders, with several owners, two audiences and an agent that handles quotes. Its files show what a finished bundle looks like.
 3. **Let an agent set up your brand.** Open the folder in your agent and paste the prompt from [`prompts/new-brand.md`](prompts/new-brand.md). The agent interviews you, reads the material you give it, and drafts the rules.
-4. **Approve the rules.** Read each draft, correct it, and approve it with `python scripts/approve.py <rule> --by human:<your-name>`. `prompts/new-brand.md` shows how.
+4. **Approve the rules.** Read each draft, correct it, and approve it with `python scripts/approve.py <rule> --by human:<your-name>`. `prompts/new-brand.md` shows how. Run it yourself, not through an agent: the script records the name it is given and does not verify the person. On GitHub, fill in `.github/CODEOWNERS` and require a review from code owners.
 5. **Use it.** Start brand tasks with [`prompts/use-brand.md`](prompts/use-brand.md). Agents then answer from your approved rules and hand everything else to you.
 
 ### Words used here
@@ -130,7 +130,7 @@ verified: { by: "human:jonas-berg", at: "2026-10-22T14:30:00Z" }
 | `superseded_by` | With `deprecated` | Path to the replacement rule | Old links and prompts still lead somewhere |
 | `sources` | Optional | Where a rule comes from | Claims can be traced to their source |
 
-On `bundle/index.md`: `x-brand-tokens` (needed), `x-brand-owner` (needed, decides on handovers), `x-brand-visibility-default` (optional), `x-brand-assets` (optional, link to your asset library: logos, images and templates stay there).
+On `bundle/index.md`: `x-brand-tokens` (needed), `x-brand-owner` (needed, decides on handovers), `x-brand-approvers` (optional, list of `human:` actors who may approve besides the owners), `x-brand-visibility-default` (optional), `x-brand-assets` (optional, link to your asset library: logos, images and templates stay there).
 
 Each term also links to the token file in its body, for example `Value: [color.surface](../../tokens.json)`. Tools that follow links but do not read `x-` keys reach the value that way.
 
@@ -182,12 +182,13 @@ A repository can enforce some of the governance, not all of it.
 
 | Mechanism | How | Enforced? |
 | --- | --- | --- |
-| An approved rule changes after approval | `approve.py` stores a fingerprint of the content; `check_bundle.py` fails if the rule no longer matches it. The fingerprint covers the text and every field except `verified`, so a moved `stale_after` or a retired rule set back to `stable` also fails | Yes, in CI. But anyone who can edit files can also re-approve. Who may do that is controlled by the next line |
+| An approved rule changes after approval | `approve.py` stores a fingerprint of the content; `check_bundle.py` fails if the rule no longer matches it. The fingerprint covers the text and every field except `verified`, so a moved `stale_after` or a retired rule set back to `stable` also fails | Yes, in CI. But anyone who can edit files can also re-approve, in any name. Who may do that is controlled by CODEOWNERS and branch protection, see below |
+| The approver is the person named | `approve.py` records the name it is given. `check_bundle.py` warns when the latest approver is neither the owner of the rule or the bundle nor listed in `x-brand-approvers` | No. The warning finds mistakes, not a deliberate forgery: whoever forges an approval can also pick a name from the list. If an owner is a team and there is no list, there is no warning |
 | A link is repointed to a different rule | The fingerprint keeps link text and leaves out link targets, so moving files and the public export, which removes links to internal rules, do not void approvals | No. Repointing a link does not void the approval. Review link changes in the pull request |
 | A rule is retired | `approve.py --status deprecated` approves the retirement; `check_bundle.py` warns about a retirement nobody approved | Yes, in CI, as a warning |
 | An approved rule is set back to `draft` and changed | `check_bundle.py` warns when a draft carries earlier approvals; the last approved version in Git still applies | Partly. A warning, because drafts may change. CODEOWNERS decides who may do it |
 | A token value changes | Token values belong to the design system, not to the rule's approval. `approve.py` records a fingerprint of the resolved values the approver saw (`x-brand-token-seen`); `check_bundle.py` warns when they move | Partly. A warning, not an error: the design system may change values, the rule gets a re-read. A `v2:` fingerprint covers types and nested aliases, and the same hex colour in another notation does not count as a change. Earlier fingerprints cover values only, until the rule is approved again. A changed value is an error only if it breaks an `x-brand-token-requires` condition. A value that breaks an `x-brand-token-because` reason is a warning: the design system may change values without being blocked, but `approve.py` refuses to approve the rule again until its reason is corrected, so nobody approves a reason known to be false. It covers only the tokens a rule lists in `x-brand-token`, `x-brand-token-depends` and its conditions. Protect `tokens.json` with CODEOWNERS for the design system team |
-| Who may change and approve which files | `.github/CODEOWNERS` plus branch protection on GitHub | Yes, once you set it up on GitHub. The file ships with commented examples; fill in real owners |
+| Who may change and approve which files | `.github/CODEOWNERS` plus branch protection on GitHub | Yes, once you set it up on GitHub. The file ships with commented examples; fill in real owners. `check_bundle.py` warns when a bundle has approved rules but no active entry. It cannot see whether branch protection is on. `example/` shows this warning on purpose: its owners are invented |
 | Token references and field values | `check_bundle.py` | Yes, in CI |
 | Internal rules and tokens reach partners | `export_public.py` leaves out what is marked non-public, and only ever replaces its own earlier exports | Partly. It cannot find internal facts written into public text. Read the export before sharing |
 | An agent answers yes, no or handover | `AGENTS.md` | No. Described; depends on the agent and its tools |
