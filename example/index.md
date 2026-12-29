@@ -5,7 +5,7 @@ description: "Meaning, rules, priorities and behaviour of Kurbelwerk Hessling, a
 license: CC-BY-4.0
 x-brand-tokens: tokens.json
 x-brand-owner: "human:tobias-renner"
-x-brand-approvers: ["human:anna-hessling", "human:claudia-wendt"]
+x-brand-approvers: ["human:anna-hessling", "human:claudia-wendt", "process:hessling-copy-lint"]
 x-brand-visibility-default: public
 x-brand-assets: "https://assets.hessling.example"
 ---
@@ -75,7 +75,7 @@ Read the core idea, then only the row that matches your task.
 
 **Ownership, knowledge and visibility**
 
-* Several owners: Legal owns the claims rule, Sales owns the trade voice, Brand owns the rest
+* Several owners: Legal owns facts and claims, Sales owns the trade voice, Brand owns the rest
 * Facts that live elsewhere: prices come from the ERP, certificates from Legal's register
 * Strategic, implementation and derived knowledge: [Core idea](core.md), [Brass](glossary/color/brass.md), [Dealer survey](signals/dealer-survey.md)
 * Internal only: [Who decides](glossary/principles/who-decides.md)

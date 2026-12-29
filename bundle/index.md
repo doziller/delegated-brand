@@ -5,7 +5,7 @@ description: "Meaning, rules, and priorities of the <Brand name> brand. Values l
 license: LicenseRef-All-rights-reserved  # the licence for YOUR brand's rules; choose one, e.g. CC-BY-4.0 if you want to share them
 x-brand-tokens: tokens.json
 x-brand-owner: "team:<brand-team-id>"
-# x-brand-approvers: ["human:<id>"]  # optional: people who may approve besides the owners
+# x-brand-approvers: ["human:<id>", "process:<id>"]  # optional: names the check accepts besides the owners
 x-brand-visibility-default: public  # public | internal | restricted; concepts may override with x-brand-visibility
 x-brand-assets: "<link to your DAM or asset library, or remove this line>"
 ---
