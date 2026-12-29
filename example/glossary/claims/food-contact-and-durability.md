@@ -7,7 +7,7 @@ x-brand-rule-type: limit
 x-brand-knowledge: strategic
 x-brand-owner: "human:claudia-wendt"
 status: stable
-generated: { by: "human:claudia-wendt", at: "2026-10-24T09:00:00Z" }
+generated: { by: "hessling-quote-assistant/v2", at: "2026-12-29T11:00:00Z" }
 verified:
   - { by: "human:claudia-wendt", at: "2026-10-24T09:00:00Z", x-brand-hash: "sha256:733b9a62202fa44d1a9bb539c04efb95abfbf9148f9f19de9c6d4fcc7473f6ea" }
   - { by: "human:tobias-renner", at: "2026-10-24T16:00:00Z", x-brand-hash: "sha256:733b9a62202fa44d1a9bb539c04efb95abfbf9148f9f19de9c6d4fcc7473f6ea" }
@@ -21,7 +21,7 @@ sources:
 # Rule
 
 - A claim about food contact, materials or safety is allowed only if Legal's certificate register lists it for that product and market.[^eu-1935-2004] Name the product, not the brand in general.
-- Durability claims use only the numbers in [Facts](../../facts.md): 40 years of spare parts, 10 years warranty on the grinding mechanism.
+- Durability claims use only the numbers in [Facts](../../facts.md): 40 years of spare parts, and the warranty for the audience addressed. Never quote the consumer warranty to trade customers.
 - Never "food safe" as a general word. Say what was declared, for which part.
 
 # When not

@@ -41,6 +41,7 @@ Work in this order:
    ```
    python scripts/approve.py bundle/glossary/<rule>.md --by human:<your-name>
    ```
+   Run it yourself. The script does not verify who runs it, so an agent must not do it for you.
    If anyone changes the rule later, the check fails until someone approves it again.
 3. Answer the open questions. Each answer either becomes part of a rule or stays open with its interim rule.
 4. Commit the result. From now on, agents use the bundle with `prompts/use-brand.md`.

@@ -5,6 +5,7 @@ description: "Meaning, rules, priorities and behaviour of Kurbelwerk Hessling, a
 license: CC-BY-4.0
 x-brand-tokens: tokens.json
 x-brand-owner: "human:tobias-renner"
+x-brand-approvers: ["human:anna-hessling", "human:claudia-wendt"]
 x-brand-visibility-default: public
 x-brand-assets: "https://assets.hessling.example"
 ---
@@ -31,7 +32,7 @@ Read the core idea, then only the row that matches your task.
 | Any claim about materials, safety or durability | [Food-contact and durability claims](glossary/claims/food-contact-and-durability.md), [Facts](facts.md) |
 | A layout, page, slide or packaging | [Colour](glossary/color/), [Headline](glossary/type/headline.md), tokens.json |
 | A photo brief | [Workshop light](glossary/imagery/workshop-light.md) |
-| A quote, order, payment or warranty action | [When no one answers](glossary/behaviour/when-no-one-answers.md), [Who decides](glossary/principles/who-decides.md), [Facts](facts.md) |
+| A quote, order, payment or warranty action | [When no one answers](glossary/behaviour/when-no-one-answers.md), [Who decides](glossary/principles/who-decides.md), [Facts](facts.md), [Plain and exact](glossary/voice/plain-and-exact.md); for trade customers also [Trade voice](glossary/voice/trade-voice.md) |
 | A decision no rule covers | [Core idea](core.md), then hand over to the owner of the area |
 
 # Glossary
