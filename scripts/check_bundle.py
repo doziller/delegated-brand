@@ -19,6 +19,7 @@ Errors (exit 1):
     outside its vocabulary
   - derived knowledge (x-brand-knowledge: derived) that carries a rule type
   - an x-brand-owner that is not a human: or team: actor
+  - an x-brand-approvers in index.md that is not a list of human: actors
 
 Warnings (exit 0, or 1 with --strict):
   - an approval without x-brand-hash: it is not bound to the content, so a
@@ -39,8 +40,15 @@ Warnings (exit 0, or 1 with --strict):
     nested aliases
   - an approved rule that points at tokens but whose approval does not
     record their values (no x-brand-token-seen)
+  - a latest approval by a person who is neither the owner of the rule, the
+    owner of the bundle, nor listed in x-brand-approvers in index.md. If an
+    owner is a team and there is no list, membership is unknown and the
+    check stays silent
+  - a bundle with approved rules in a repository whose CODEOWNERS has no
+    active entry for it (command line only; skipped outside a repository)
 
-What this check cannot know: who actually ran approve.py, and whether the
+What this check cannot know: who actually ran approve.py, whether branch
+protection on GitHub requires the review CODEOWNERS asks for, and whether the
 text of a rule relies on a token it does not list. Token values belong to
 the design system and are not part of a rule's approval; a changed value
 gives a warning, not an error. Anyone who can edit the files can also
@@ -75,7 +83,10 @@ VOCAB = {
     "x-brand-visibility": {"public", "internal", "restricted"},
 }
 OWNER_RE = re.compile(r"^(human|team):\S+$")
+APPROVER_RE = re.compile(r"^human:\S+$")
 RESERVED = {"index.md", "log.md"}
+# GitHub uses the first of these it finds.
+CODEOWNERS_PATHS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
 
 
 def parse_time(value) -> datetime | None:
@@ -94,6 +105,60 @@ def events(meta: dict) -> list[dict]:
     if isinstance(raw, dict):
         raw = [raw]
     return [e for e in raw if isinstance(e, dict) and e.get("by") and parse_time(e.get("at"))]
+
+
+def unexpected_approver(by: str, owners: list, approvers: list[str]) -> bool:
+    """True if a human approver is certainly not one the bundle names.
+
+    The id is self-declared, so this finds mistakes and careless forgeries.
+    It does not prove who approved.
+    """
+    if not by.startswith("human:"):
+        return False
+    known = {str(o) for o in owners if o} | set(approvers)
+    if not known or by in known:
+        return False
+    # Who belongs to a team is not in the bundle. Only a list settles it.
+    return bool(approvers) or not any(k.startswith("team:") for k in known)
+
+
+def codeowners_covers(text: str, bundle: str) -> bool:
+    """True if CODEOWNERS has an active entry for the bundle or a part of it.
+
+    bundle is the path from the repository root, "" for the root itself. As on
+    GitHub, the last matching line wins, and a line without owners removes
+    them. The placeholders of the template (@your-...) do not count.
+    """
+    whole, part = False, False
+    for raw in text.splitlines():
+        fields = raw.split("#", 1)[0].split()
+        if not fields:
+            continue
+        owned = any("@" in o and not o.startswith("@your-") for o in fields[1:])
+        path = re.sub(r"/?\*{1,2}$", "", fields[0]).strip("/")
+        if path in ("", bundle) or bundle.startswith(path + "/") or fields[0] == "*.md":
+            whole, part = owned, False
+        elif not bundle or path.startswith(bundle + "/"):
+            part = part or owned
+    return whole or part
+
+
+def codeowners_warnings(root: Path) -> list[str]:
+    """Warn if approvals exist but nobody has to review changes to them."""
+    repo = next((p for p in (root, *root.parents) if (p / ".git").exists() or (p / ".github").is_dir()), None)
+    if repo is None:
+        return []
+    approved = any(events(fm) for md in root.rglob("*.md") if md.name not in RESERVED
+                   for fm in [split(md)[0]] if fm)
+    if not approved:
+        return []
+    bundle = "" if root == repo else root.relative_to(repo).as_posix()
+    file = next((repo / p for p in CODEOWNERS_PATHS if (repo / p).is_file()), None)
+    if file and codeowners_covers(file.read_text(encoding="utf-8"), bundle):
+        return []
+    where = file.relative_to(repo).as_posix() if file else "CODEOWNERS (missing)"
+    return [f"{where}: no active entry for {bundle or 'this bundle'}; anyone who can edit the files "
+            "can approve rules in any name. Name real owners and require their review in branch protection"]
 
 
 def check(root: Path) -> tuple[list[str], list[str]]:
@@ -115,6 +180,12 @@ def check(root: Path) -> tuple[list[str], list[str]]:
     bundle_owner = (meta or {}).get("x-brand-owner")
     if bundle_owner is not None and not OWNER_RE.match(str(bundle_owner)):
         errors.append(f"index.md: x-brand-owner {bundle_owner!r} must be a human: or team: actor")
+    approvers = (meta or {}).get("x-brand-approvers")
+    if approvers is None:
+        approvers = []
+    elif not isinstance(approvers, list) or not all(APPROVER_RE.match(str(a)) for a in approvers):
+        errors.append("index.md: x-brand-approvers must be a list of human: actors")
+        approvers = []
     default_vis = (meta or {}).get("x-brand-visibility-default")
     if default_vis is not None and default_vis not in VOCAB["x-brand-visibility"]:
         errors.append(f"index.md: x-brand-visibility-default {default_vis!r} is not public, internal or restricted")
@@ -166,6 +237,9 @@ def check(root: Path) -> tuple[list[str], list[str]]:
                 warnings.append(f"{rel}: stable {what} that was never approved")
             continue
         latest = max(reversed(approvals), key=lambda e: parse_time(e["at"]))
+        if unexpected_approver(str(latest["by"]), [owner, bundle_owner], approvers):
+            warnings.append(f"{rel}: latest approval is by {latest['by']}, who is neither the owner of the rule "
+                            "or the bundle nor listed in x-brand-approvers")
         generated = fm.get("generated") or {}
         gen_at = parse_time(generated.get("at")) if isinstance(generated, dict) else None
         if gen_at and parse_time(latest["at"]) < gen_at:
@@ -218,7 +292,9 @@ def main() -> int:
     parser.add_argument("--strict", action="store_true", help="exit 1 on warnings")
     args = parser.parse_args()
 
-    errors, warnings = check(args.bundle.resolve())
+    root = args.bundle.resolve()
+    errors, warnings = check(root)
+    warnings += codeowners_warnings(root)
     for line in errors:
         print(f"ERROR   {line}")
     for line in warnings:
