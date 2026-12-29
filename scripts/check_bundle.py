@@ -19,7 +19,8 @@ Errors (exit 1):
     outside its vocabulary
   - derived knowledge (x-brand-knowledge: derived) that carries a rule type
   - an x-brand-owner that is not a human: or team: actor
-  - an x-brand-approvers in index.md that is not a list of human: actors
+  - an x-brand-approvers in index.md that is not a list of human: or
+    process: actors
 
 Warnings (exit 0, or 1 with --strict):
   - an approval without x-brand-hash: it is not bound to the content, so a
@@ -41,11 +42,12 @@ Warnings (exit 0, or 1 with --strict):
   - an approved rule that points at tokens but whose approval does not
     record their values (no x-brand-token-seen)
   - a latest approval by a person who is neither the owner of the rule, the
-    owner of the bundle, nor listed in x-brand-approvers in index.md. If an
-    owner is a team and there is no list, membership is unknown and the
-    check stays silent
-  - a bundle with approved rules in a repository whose CODEOWNERS has no
-    active entry for it (command line only; skipped outside a repository)
+    owner of the bundle, nor listed in x-brand-approvers in index.md; or by
+    a process that is not listed there
+  - approvals that could not be compared with a name, because index.md has
+    no x-brand-owner, or because the owner is a team and there is no list
+  - approved rules without an owner in CODEOWNERS (command line only). Needs
+    a .git or .github folder in the bundle or above it; skipped otherwise
 
 What this check cannot know: who actually ran approve.py, whether branch
 protection on GitHub requires the review CODEOWNERS asks for, and whether the
@@ -83,7 +85,7 @@ VOCAB = {
     "x-brand-visibility": {"public", "internal", "restricted"},
 }
 OWNER_RE = re.compile(r"^(human|team):\S+$")
-APPROVER_RE = re.compile(r"^human:\S+$")
+APPROVER_RE = re.compile(r"^(human|process):\S+$")
 RESERVED = {"index.md", "log.md"}
 # GitHub uses the first of these it finds.
 CODEOWNERS_PATHS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
@@ -107,58 +109,82 @@ def events(meta: dict) -> list[dict]:
     return [e for e in raw if isinstance(e, dict) and e.get("by") and parse_time(e.get("at"))]
 
 
-def unexpected_approver(by: str, owners: list, approvers: list[str]) -> bool:
-    """True if a human approver is certainly not one the bundle names.
+def approver_known(by: str, owners: list, approvers: list[str]) -> bool | None:
+    """True if the bundle names this approver, False if not, None if it cannot tell.
 
-    The id is self-declared, so this finds mistakes and careless forgeries.
-    It does not prove who approved.
+    The name is self-declared, so this finds mistakes and careless forgeries.
+    It does not prove who approved, and it does not say who may approve what.
     """
-    if not by.startswith("human:"):
+    if by in approvers:
+        return True
+    if by.startswith("process:"):
         return False
-    known = {str(o) for o in owners if o} | set(approvers)
-    if not known or by in known:
-        return False
+    known = {str(o) for o in owners if o}
+    if by in known:
+        return True
     # Who belongs to a team is not in the bundle. Only a list settles it.
-    return bool(approvers) or not any(k.startswith("team:") for k in known)
+    if not approvers and (not known or any(k.startswith("team:") for k in known)):
+        return None
+    return False
 
 
-def codeowners_covers(text: str, bundle: str) -> bool:
-    """True if CODEOWNERS has an active entry for the bundle or a part of it.
+def codeowners_regex(pattern: str) -> re.Pattern | None:
+    """Translate a CODEOWNERS pattern. None for syntax GitHub does not support."""
+    body = pattern.strip("/")
+    if not body or pattern.startswith("!") or any(c in pattern for c in "[]\\"):
+        return None
+    # A slash at the start or in the middle ties the pattern to the root.
+    out = "" if "/" in pattern.rstrip("/") else "(?:.*/)?"
+    parts = body.split("/")
+    for n, part in enumerate(parts):
+        last = n == len(parts) - 1
+        if part == "**":
+            out += ".*" if last else "(?:.*/)?"
+            continue
+        out += "".join({"*": "[^/]*", "?": "[^/]"}.get(c, re.escape(c)) for c in part)
+        if not last:
+            out += "/"
+    if pattern.endswith("/"):
+        out += "/.*"
+    elif "*" not in parts[-1]:
+        out += "(?:/.*)?"  # a file, or a folder with everything in it; docs/* stays on one level
+    return re.compile(out)
 
-    bundle is the path from the repository root, "" for the root itself. As on
-    GitHub, the last matching line wins, and a line without owners removes
-    them. The placeholders of the template (@your-...) do not count.
+
+def codeowners_covers(text: str, path: str) -> bool:
+    """True if CODEOWNERS names an owner for this file (path from the repository root).
+
+    As on GitHub, the last matching line decides, and a line without owners
+    removes them. The placeholders of the template (@your-...) do not count.
     """
-    whole, part = False, False
+    owned = False
     for raw in text.splitlines():
         fields = raw.split("#", 1)[0].split()
-        if not fields:
-            continue
-        owned = any("@" in o and not o.startswith("@your-") for o in fields[1:])
-        path = re.sub(r"/?\*{1,2}$", "", fields[0]).strip("/")
-        if path in ("", bundle) or bundle.startswith(path + "/") or fields[0] == "*.md":
-            whole, part = owned, False
-        elif not bundle or path.startswith(bundle + "/"):
-            part = part or owned
-    return whole or part
+        regex = codeowners_regex(fields[0]) if fields else None
+        if regex and regex.fullmatch(path):
+            owned = any("@" in o and not o.startswith("@your-") for o in fields[1:])
+    return owned
 
 
 def codeowners_warnings(root: Path) -> list[str]:
-    """Warn if approvals exist but nobody has to review changes to them."""
+    """Warn if approved rules exist that nobody has to review on GitHub."""
     repo = next((p for p in (root, *root.parents) if (p / ".git").exists() or (p / ".github").is_dir()), None)
     if repo is None:
         return []
-    approved = any(events(fm) for md in root.rglob("*.md") if md.name not in RESERVED
-                   for fm in [split(md)[0]] if fm)
-    if not approved:
-        return []
-    bundle = "" if root == repo else root.relative_to(repo).as_posix()
+    approved = []
+    for md in sorted(root.rglob("*.md")):
+        fm = split(md)[0] if md.name not in RESERVED else None
+        if fm and fm.get("type") and fm.get("status") != "draft" and events(fm):
+            approved.append(md.relative_to(repo).as_posix())
     file = next((repo / p for p in CODEOWNERS_PATHS if (repo / p).is_file()), None)
-    if file and codeowners_covers(file.read_text(encoding="utf-8"), bundle):
+    text = file.read_text(encoding="utf-8") if file else ""
+    open_rules = [p for p in approved if not codeowners_covers(text, p)]
+    if not open_rules:
         return []
     where = file.relative_to(repo).as_posix() if file else "CODEOWNERS (missing)"
-    return [f"{where}: no active entry for {bundle or 'this bundle'}; anyone who can edit the files "
-            "can approve rules in any name. Name real owners and require their review in branch protection"]
+    return [f"{where}: no owner for {len(open_rules)} of {len(approved)} approved rules, for example "
+            f"{open_rules[0]}; anyone who can edit them can approve them in any name. Name real owners "
+            "and require their review in branch protection"]
 
 
 def check(root: Path) -> tuple[list[str], list[str]]:
@@ -184,13 +210,14 @@ def check(root: Path) -> tuple[list[str], list[str]]:
     if approvers is None:
         approvers = []
     elif not isinstance(approvers, list) or not all(APPROVER_RE.match(str(a)) for a in approvers):
-        errors.append("index.md: x-brand-approvers must be a list of human: actors")
+        errors.append("index.md: x-brand-approvers must be a list of human: or process: actors")
         approvers = []
     default_vis = (meta or {}).get("x-brand-visibility-default")
     if default_vis is not None and default_vis not in VOCAB["x-brand-visibility"]:
         errors.append(f"index.md: x-brand-visibility-default {default_vis!r} is not public, internal or restricted")
 
     referenced: set[str] = set()
+    unchecked: list[str] = []
     for md in sorted(root.rglob("*.md")):
         rel = md.relative_to(root)
         if md.name in RESERVED or any(part.startswith(".") for part in rel.parts):
@@ -237,8 +264,11 @@ def check(root: Path) -> tuple[list[str], list[str]]:
                 warnings.append(f"{rel}: stable {what} that was never approved")
             continue
         latest = max(reversed(approvals), key=lambda e: parse_time(e["at"]))
-        if unexpected_approver(str(latest["by"]), [owner, bundle_owner], approvers):
-            warnings.append(f"{rel}: latest approval is by {latest['by']}, who is neither the owner of the rule "
+        known = approver_known(str(latest["by"]), [owner, bundle_owner], approvers)
+        if known is None:
+            unchecked.append(str(rel))
+        elif not known:
+            warnings.append(f"{rel}: latest approval is by {latest['by']}, neither the owner of the rule "
                             "or the bundle nor listed in x-brand-approvers")
         generated = fm.get("generated") or {}
         gen_at = parse_time(generated.get("at")) if isinstance(generated, dict) else None
@@ -278,6 +308,12 @@ def check(root: Path) -> tuple[list[str], list[str]]:
                 warnings.append(f"{rel}: a token value this rule relies on changed since approval "
                                 f"({', '.join(token_paths(fm))}); re-read the rule and approve again "
                                 "if it still holds")
+
+    if unchecked:
+        reason = ("the owner is a team and x-brand-approvers does not list its members" if bundle_owner
+                  else "x-brand-owner is missing")
+        warnings.append(f"index.md: approver not checked for {len(unchecked)} rule(s), for example "
+                        f"{unchecked[0]}: {reason}")
 
     for path in sorted(set(tokens or {}) - set(broken)):
         public = (tokens[path].get("$extensions") or {}).get("x-brand-visibility", "public") == "public"

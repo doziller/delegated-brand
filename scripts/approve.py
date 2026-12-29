@@ -6,7 +6,8 @@ then adds a verified entry with the actor, the time and a content hash
 (x-brand-hash) of the rule as it now stands. The hash covers the text and
 every field except verified, including status and stale_after. If anyone
 later changes the rule, check_bundle.py finds that the hash no longer
-matches and fails until someone approves again.
+matches and fails until someone approves again. Link targets are not covered:
+repointing a link does not void an approval.
 
 If the rule points at tokens (x-brand-token, x-brand-token-depends), the
 entry also records a fingerprint of their resolved values
@@ -24,7 +25,7 @@ Run it only as the person (or process, for limits) who approves. The script
 records the name it is given. It does not verify who runs it, so an entry
 alone does not prove that this person approved. Who may approve which files is
 enforced on GitHub with CODEOWNERS and branch protection, not by this script.
-An agent never runs it with a human: id, not even when asked to.
+An agent never runs it, under any id, not even when asked to.
 
 Usage:
     approve.py RULE_FILE --by human:<id> [--at 2026-11-19T12:00:00Z] [--status deprecated]
