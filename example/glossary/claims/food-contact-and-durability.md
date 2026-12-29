@@ -11,6 +11,7 @@ generated: { by: "hessling-quote-assistant/v2", at: "2026-12-29T11:00:00Z" }
 verified:
   - { by: "human:claudia-wendt", at: "2026-10-24T09:00:00Z", x-brand-hash: "sha256:733b9a62202fa44d1a9bb539c04efb95abfbf9148f9f19de9c6d4fcc7473f6ea" }
   - { by: "human:tobias-renner", at: "2026-10-24T16:00:00Z", x-brand-hash: "sha256:733b9a62202fa44d1a9bb539c04efb95abfbf9148f9f19de9c6d4fcc7473f6ea" }
+  - { by: "human:claudia-wendt", at: "2026-12-29T11:50:06Z", x-brand-hash: "sha256:180829339878fcd46e5ec7bbbd8c5a0f8bda2de54231b681a067f11ba3f482b4" }
 stale_after: "2027-04-30T00:00:00Z"
 sources:
   - id: eu-1935-2004

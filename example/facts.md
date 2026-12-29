@@ -10,6 +10,7 @@ status: stable
 generated: { by: "hessling-quote-assistant/v2", at: "2026-12-29T11:00:00Z" }
 verified:
   - { by: "human:claudia-wendt", at: "2026-11-10T09:00:00Z", x-brand-hash: "sha256:ab932ce7bb8b0ba2ab6f707cd32a9d20a347f7fa132ab81735205660605a9dff" }
+  - { by: "human:claudia-wendt", at: "2026-12-29T11:50:06Z", x-brand-hash: "sha256:35e1424a53d3b0c15662a1b7760ff053b8ef217f13e8ebd761638ccbe7727e3d" }
 stale_after: "2027-01-31T00:00:00Z"
 ---
 
