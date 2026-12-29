@@ -1,5 +1,10 @@
 # Bundle Update Log
 
+## 2026-12-29
+* **Update**: [Facts](facts.md) names the trade warranty, links the terms of both warranties and says when Sales answers a discount request. Six test runs with a trade enquiry had found these gaps. Drafted by the quote assistant.
+* **Update**: [Food-contact and durability claims](glossary/claims/food-contact-and-durability.md) keeps the consumer warranty out of trade copy. Drafted by the quote assistant.
+* **Update**: The task row for quotes in `index.md` also points to the voice rules. The bundle names the approvers the check accepts besides the owners (`x-brand-approvers`).
+
 ## 2026-12-27
 * **Narrowing**: [Brass](glossary/color/brass.md) no longer allows brass text from 18 px; brass on Paper fails contrast at every size. The rule states its contrast reason and requires a Cast Iron label. Proposal and decision: `workshop/revisions/example-2026-12-27-brass.md`. human:tobias-renner approved.
 * **Creation**: Added [Cast Iron](glossary/color/cast-iron.md) for `color.text`. human:tobias-renner approved.

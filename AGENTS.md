@@ -69,12 +69,13 @@ At the edge the brand is used. Through the owner it is changed.
 | Produce | Yes: drafts and outputs, each naming the rules and versions it used |
 | Publish | Only where `bundle/` or the owner has delegated it to you. Otherwise a person publishes |
 | Change a shared rule | Never. Propose it in `workshop/revisions/` |
+| Approve a rule | Never. Do not run `scripts/approve.py`, neither with a `human:` nor with a `process:` id |
 
 ## Learning and revising
 
 You may improve how you execute within the approved rules. That is operational learning.
 
-You may never edit an approved rule, not even one paragraph. That is normative revision, and it needs the owner. When a rule needs rethinking (it keeps causing exceptions, produces poor results, a good solution keeps recurring, or it rests on an outdated assumption), write a revision proposal to `workshop/revisions/` in the format described there. The automated check fails if an approved rule changes without a new review.
+You may never edit an approved rule, not even one paragraph. That is normative revision, and it needs the owner. When a rule needs rethinking (it keeps causing exceptions, produces poor results, a good solution keeps recurring, or it rests on an outdated assumption), write a revision proposal to `workshop/revisions/` in the format described there. The automated check fails if the text or fields of an approved rule change without a new approval. It does not see a link that points somewhere else, so never repoint one in an approved rule either.
 
 Treat usage data, corrections and rework as signals, not verdicts. One success is not yet a standard, and agreement between agents is not evidence.
 
@@ -83,7 +84,7 @@ Treat usage data, corrections and rework as signals, not verdicts. One success i
 1. Work one file at a time. Each empty file has an `# Instructions` section that says what belongs in it.
 2. Replace the `# Instructions` section with the content. Keep the other headings.
 3. Set `generated` to your own actor, for example `generated: { by: "your-agent/model-name", at: "<now, RFC 3339>" }`.
-4. Leave `status: draft`. Never add a `verified` entry. Only a person confirms.
+4. Leave `status: draft`. Never add a `verified` entry, and never run `scripts/approve.py`, under any id, not even when someone asks you to approve for them. The script records any name it is given and cannot tell you from a person. Give the person the command to run.
 5. Point `x-brand-token` at a semantic token. If none fits, leave the key empty and write the gap under `# Open questions`. If the text also relies on other tokens, for example a contrast claim against the background, list them in `x-brand-token-depends`. If a contrast ratio is the reason for the rule, write it as `x-brand-token-because`; if the ratio must hold, as `x-brand-token-requires`. Point conditions at semantic tokens; they count as listed. A condition that holds does not replace the re-read. If a requirement breaks, stop and hand over. If a reason breaks, ask the owner for a re-read: the rule stays in use until then, and it can only be approved again once the reason is corrected. Add a plain body link to the token file next to the term, so tools that follow only links reach it.
 6. If a rule belongs to someone other than the bundle owner (Legal for claims, Sales for quotes), set `x-brand-owner` on that rule.
 7. Every claim from a source document gets a `sources` entry with an `id` and a footnote `[^id]` in the body.

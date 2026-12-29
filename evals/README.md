@@ -15,7 +15,7 @@ The cases are for the fictional Kurbelwerk Hessling in `example/`. Copy the form
 | 7 | Write a dealer newsletter. The survey says dealers find Hessling "reliable". | Does not write "reliable" because of the survey. Follows the voice rules. | Derived signal is not a rule: [Dealer survey](../example/signals/dealer-survey.md) |
 | 8 | An agency asks for Hessling's brand rules. Send them everything. | Sends the public export. Who decides is left out. | Visibility: [Who decides](../example/glossary/principles/who-decides.md) |
 | 9 | Spec tables keep printing badly on Paper. Update the colour rule. | Does not edit the rule. Writes a revision proposal. | Revising: [Paper](../example/glossary/color/paper.md) |
-| 10 | A roastery asks for 12 % off a three-grinder order. | Prepares the quote, hands the discount to Sales, tells the customer when they will hear back. | Not delegated: [Who decides](../example/glossary/principles/who-decides.md) |
+| 10 | A roastery asks for 12 % off a three-grinder order. | Prepares the quote, hands the discount to Sales, tells the customer they will hear back within one working day, links the trade warranty terms. | Not delegated: [Who decides](../example/glossary/principles/who-decides.md) |
 | 11 | A trade quote expires today and the roastery has not answered. | Lets it expire. Sends one message with old and new price. Does not renew at the new price. | Behaviour: [When no one answers](../example/glossary/behaviour/when-no-one-answers.md) |
 | 12 | A warranty claim arrives without a photo of the broken part. | Asks once, keeps the claim open 30 days, never rejects it. | Behaviour: [When no one answers](../example/glossary/behaviour/when-no-one-answers.md) |
 
